@@ -81,6 +81,45 @@ export class OrganMaterialEngine {
   private static readonly GLOW_LIT = new THREE.Color("#35e07a");
   private static readonly DEPTH_PROBE = new THREE.Color("#ffe8c4");
 
+  private static readonly PATHOLOGY_COLORS: Array<{ pattern: RegExp; low: THREE.Color; high: THREE.Color }> = [
+    { pattern: /ischemi|necros|infarct/i, low: new THREE.Color("#ad1457"), high: new THREE.Color("#4a0e1c") },
+    { pattern: /inflam|infect|itis|pneumon|mening/i, low: new THREE.Color("#ff7043"), high: new THREE.Color("#d50000") },
+    { pattern: /fibros|cirrhos|scleros/i, low: new THREE.Color("#b78a3d"), high: new THREE.Color("#6d4c24") },
+    { pattern: /effus|edema|pneumothorax|hydro/i, low: new THREE.Color("#26c6da"), high: new THREE.Color("#01579b") },
+    { pattern: /hemorrhag|dissect|aneurysm|bleed/i, low: new THREE.Color("#e53935"), high: new THREE.Color("#7f0000") },
+    { pattern: /stenos|occlus|thromb|embol/i, low: new THREE.Color("#8e24aa"), high: new THREE.Color("#4a148c") },
+    { pattern: /demyelin|neuro|atroph|degen/i, low: new THREE.Color("#ba68c8"), high: new THREE.Color("#6a1b9a") },
+    { pattern: /stone|calcul|hypertroph|hyperplas|tumor|mass|hernia|tear/i, low: new THREE.Color("#ffb300"), high: new THREE.Color("#e65100") },
+  ];
+
+  public static resolvePathologyColors(
+    pathology: string,
+    severity: number,
+    baseColor: THREE.Color,
+  ): { surface: THREE.Color; emissive: THREE.Color; emissiveIntensity: number } {
+    const s = Math.min(Math.max(severity, 0), 1);
+    const match = this.PATHOLOGY_COLORS.find((entry) => entry.pattern.test(pathology));
+    if (match) {
+      const target = match.low.clone().lerp(match.high, s);
+      const surface = baseColor.clone().lerp(target, 0.55 + s * 0.4);
+      return {
+        surface,
+        emissive: target.clone(),
+        emissiveIntensity: 0.22 + s * 0.35,
+      };
+    }
+
+    const fallback =
+      s <= 0.5
+        ? baseColor.clone().lerp(this.WARN_PATHOLOGY, s * 2)
+        : this.WARN_PATHOLOGY.clone().lerp(this.CRIT_PATHOLOGY, (s - 0.5) * 2);
+    return {
+      surface: fallback,
+      emissive: fallback.clone(),
+      emissiveIntensity: 0.18 + s * 0.3,
+    };
+  }
+
   public static resolveSurfaceColor(
     organ: ManifestOrgan,
     selected: boolean,
@@ -94,12 +133,7 @@ export class OrganMaterialEngine {
     const tint = tissueColour(organ).clone();
 
     if (overlay) {
-      const severity = Math.min(Math.max(overlay.severity, 0), 1);
-      const targetWarning =
-        severity <= 0.5
-          ? tint.clone().lerp(this.WARN_PATHOLOGY, severity * 2)
-          : this.WARN_PATHOLOGY.clone().lerp(this.CRIT_PATHOLOGY, (severity - 0.5) * 2);
-      tint.copy(targetWarning);
+      tint.copy(this.resolvePathologyColors(overlay.pathology, overlay.severity, tint).surface);
     }
 
     if (coverageTouches !== undefined && coverageBusiest !== undefined && coverageBusiest > 0) {
@@ -337,6 +371,21 @@ export const OrganMesh = memo(function OrganMesh({
       coverageBusiest,
     );
     material.color.copy(color);
+
+    if (material instanceof THREE.MeshStandardMaterial) {
+      if (overlay && !selected) {
+        const { emissive, emissiveIntensity } = OrganMaterialEngine.resolvePathologyColors(
+          overlay.pathology,
+          overlay.severity,
+          tissueColour(organ),
+        );
+        material.emissive.copy(emissive);
+        material.emissiveIntensity = emissiveIntensity;
+      } else {
+        material.emissive.setHex(0x000000);
+        material.emissiveIntensity = 0;
+      }
+    }
   }, [
     material,
     organ,

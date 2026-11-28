@@ -1,9 +1,26 @@
 import { useEffect, useState } from "react";
-import { Search, Stethoscope, ArrowUpRight, MapPin, AlertCircle, BookOpen } from "lucide-react";
+import {
+  Activity,
+  AlertCircle,
+  ArrowUpRight,
+  BookOpen,
+  ClipboardCheck,
+  MapPin,
+  Search,
+  ShieldAlert,
+  Sparkles,
+  Stethoscope,
+  Trash2,
+} from "lucide-react";
 import { useInterfaceLanguage } from "@/stores/interfaceLanguage";
 import { useSceneStore } from "@/stores/sceneStore";
 import { useNavigationStore } from "@/stores/navigationStore";
-import { diseasesForStructure, searchDiseases, type Disease } from "./catalog";
+import {
+  diseasesForStructure,
+  getDiseasePathologySpec,
+  searchDiseases,
+  type Disease,
+} from "./catalog";
 import { MondoSearch } from "./MondoSearch";
 import { OntologySites } from "./OntologySites";
 
@@ -58,8 +75,10 @@ export function DiseasePanel() {
   const model = useSceneStore((s) => s.genderModel);
   const organs = useSceneStore((s) => s.organs);
   const selected = useSceneStore((s) => s.selectedOrganIds);
+  const pathologyOverlays = useSceneStore((s) => s.pathologyOverlays);
   const apply = useSceneStore((s) => s.applyCommand);
   const [query, setQuery] = useState("");
+  const [activeDiseaseId, setActiveDiseaseId] = useState<string | null>(null);
   const selectedOnly = useNavigationStore((s) => s.diseaseSelectedOnly);
   const setSelectedOnly = useNavigationStore((s) => s.setDiseaseSelectedOnly);
 
@@ -68,6 +87,57 @@ export function DiseasePanel() {
       setSelectedOnly(true);
     }
   }, [selected, setSelectedOnly]);
+
+  const activeOverlayCount = Object.keys(pathologyOverlays).length;
+
+  function clearSimulation() {
+    apply({ action: "clear_pathology_overlays" });
+    setActiveDiseaseId(null);
+  }
+
+  function simulateDisease(d: Disease) {
+    const mappedOrganIds = Array.from(
+      new Set(
+        d.sites.flatMap((site) => (site[model] ?? []).filter((id) => Boolean(organs[id]))),
+      ),
+    );
+    if (mappedOrganIds.length === 0) return;
+
+    const spec = getDiseasePathologySpec(d);
+    apply({ action: "clear_pathology_overlays" });
+
+    const seenSystems = new Set<string>();
+    for (const organId of mappedOrganIds) {
+      const organ = organs[organId]!;
+      if (!seenSystems.has(organ.system)) {
+        seenSystems.add(organ.system);
+        apply({
+          action: "set_layer_visibility",
+          system: organ.system,
+          visible: true,
+        });
+      }
+      apply({
+        action: "apply_pathology_overlay",
+        organ_id: organId,
+        pathology: spec.kind,
+        severity: spec.severity,
+      });
+    }
+
+    if (spec.rhythmId) {
+      apply({
+        action: "set_heart_rhythm",
+        rhythm: spec.rhythmId,
+      });
+    }
+
+    apply({
+      action: "focus_organ",
+      organ_id: mappedOrganIds[0]!,
+    });
+    setActiveDiseaseId(d.id);
+  }
 
   const matches = searchDiseases(query);
   const related = new Set(
@@ -144,6 +214,26 @@ export function DiseasePanel() {
         )}
       </div>
 
+      {/* Active 3D pathology simulation banner */}
+      {activeOverlayCount > 0 && (
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-rose-500/35 bg-rose-950/40 px-3 py-2 text-xs text-rose-200">
+          <span className="flex items-center gap-1.5 font-medium">
+            <Activity size={14} className="text-rose-400 animate-pulse" aria-hidden="true" />
+            {fa
+              ? `شبیه‌سازی فعال روی ${activeOverlayCount} ساختار سه‌بعدی`
+              : `Pathology active on ${activeOverlayCount} 3D structure(s)`}
+          </span>
+          <button
+            type="button"
+            onClick={clearSimulation}
+            className="inline-flex items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/20 px-2.5 py-1 text-[11px] font-semibold text-rose-100 transition hover:bg-rose-500/35"
+          >
+            <Trash2 size={12} aria-hidden="true" />
+            {fa ? "پاک‌کردن اثر" : "Clear"}
+          </button>
+        </div>
+      )}
+
       {/* Results status */}
       <p className="mt-3 text-xs leading-5 text-slate-400" role="status">
         {fa
@@ -175,11 +265,19 @@ export function DiseasePanel() {
 
         {shown.map((d) => {
           const categoryMeta = CATEGORY_STYLES[d.category] || CATEGORY_STYLES.digestive;
+          const hasMappedSites = d.sites.some((site) =>
+            (site[model] ?? []).some((id) => Boolean(organs[id])),
+          );
+          const isSimulating = activeDiseaseId === d.id && activeOverlayCount > 0;
 
           return (
             <article
               key={d.id}
-              className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4 shadow-lg transition-all hover:border-slate-700"
+              className={`rounded-2xl border p-4 shadow-lg transition-all ${
+                isSimulating
+                  ? "border-rose-500/60 bg-slate-900/95 ring-1 ring-rose-500/30"
+                  : "border-slate-800 bg-slate-900/90 hover:border-slate-700"
+              }`}
             >
               <div className="flex items-start justify-between gap-2">
                 <span
@@ -197,6 +295,33 @@ export function DiseasePanel() {
                 {fa ? d.name.en : d.name.fa}
               </p>
 
+              {/* 3D Pathology Simulation Trigger */}
+              {hasMappedSites && (
+                <div className="mt-3 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => (isSimulating ? clearSimulation() : simulateDisease(d))}
+                    className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition active:scale-[0.99] ${
+                      isSimulating
+                        ? "border border-rose-400/40 bg-rose-500/20 text-rose-200 hover:bg-rose-500/30"
+                        : "border border-teal-400/30 bg-teal-500/15 text-teal-200 hover:bg-teal-500/25"
+                    }`}
+                  >
+                    {isSimulating ? (
+                      <>
+                        <Trash2 size={14} aria-hidden="true" />
+                        {fa ? "فعال روی مدل ۳D · پاک‌کردن اثر" : "Active in 3D · Clear Effect"}
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles size={14} aria-hidden="true" />
+                        {fa ? "شبیه‌سازی اثر بیماری روی مدل ۳D" : "Simulate Pathology on 3D Model"}
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+
               <p className="mt-3 text-xs leading-6 text-slate-300">
                 {fa ? d.summary.fa : d.summary.en}
               </p>
@@ -207,10 +332,56 @@ export function DiseasePanel() {
                 {fa ? d.effect.fa : d.effect.en}
               </p>
 
+              {d.symptoms && (
+                <div className="mt-2.5 rounded-lg border border-sky-500/20 bg-sky-500/10 p-2.5 text-xs text-sky-100">
+                  <strong className="block mb-1 text-sky-300">
+                    {fa ? "علائم و نشانه‌های بیمار:" : "Patient Symptoms:"}
+                  </strong>
+                  <ul className="list-disc space-y-0.5 ps-4 text-[11px] leading-5 text-sky-100/90">
+                    {(fa ? d.symptoms.fa : d.symptoms.en).map((sym) => (
+                      <li key={sym}>{sym}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {d.regionalEffects && (
+                <div className="mt-2 rounded-lg border border-purple-500/20 bg-purple-500/10 p-2 text-xs text-purple-100/90">
+                  <strong className="text-purple-300">
+                    {fa ? "اثر منطقه‌ای و انتشار: " : "Regional & Referred Effects: "}
+                  </strong>
+                  {fa ? d.regionalEffects.fa : d.regionalEffects.en}
+                </div>
+              )}
+
               {d.clinicalSigns && (
-                <div className="mt-2.5 rounded-lg border border-amber-500/20 bg-amber-500/10 p-2 text-xs text-amber-200/90">
+                <div className="mt-2 rounded-lg border border-amber-500/20 bg-amber-500/10 p-2 text-xs text-amber-200/90">
                   <strong>{fa ? "تظاهرات بالینی: " : "Clinical signs: "}</strong>
                   {fa ? d.clinicalSigns.fa : d.clinicalSigns.en}
+                </div>
+              )}
+
+              {d.diagnosticCriteria && (
+                <div className="mt-2 flex items-start gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-2 text-xs text-emerald-100/90">
+                  <ClipboardCheck size={14} className="mt-0.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                  <div>
+                    <strong className="text-emerald-300">
+                      {fa ? "معیارهای تشخیصی: " : "Diagnostic Criteria: "}
+                    </strong>
+                    {fa ? d.diagnosticCriteria.fa : d.diagnosticCriteria.en}
+                  </div>
+                </div>
+              )}
+
+              {d.redFlags && (
+                <div className="mt-2 flex items-start gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/15 p-2 text-xs text-rose-100">
+                  <ShieldAlert size={14} className="mt-0.5 shrink-0 text-rose-400" aria-hidden="true" />
+                  <div>
+                    <strong className="text-rose-300">
+                      {fa ? "علائم خطر (Red Flags): " : "Red Flags: "}
+                    </strong>
+                    {fa ? d.redFlags.fa : d.redFlags.en}
+                  </div>
                 </div>
               )}
 

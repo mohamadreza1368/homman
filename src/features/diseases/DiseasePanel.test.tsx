@@ -4,19 +4,70 @@ import { useInterfaceLanguage } from "@/stores/interfaceLanguage";
 import { useSceneStore } from "@/stores/sceneStore";
 import { DiseasePanel } from "./DiseasePanel";
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe("disease library", () => {
   it("filters in Persian and reveals the mapped structure", () => {
     useInterfaceLanguage.setState({ language: "fa" });
     const apply = vi.fn();
-    useSceneStore.setState({ genderModel: "female", organs: { gallbladder: { organ_id: "gallbladder", system: "digestive" } } as never, applyCommand: apply });
+    useSceneStore.setState({
+      genderModel: "female",
+      pathologyOverlays: {},
+      organs: { gallbladder: { organ_id: "gallbladder", system: "digestive" } } as never,
+      applyCommand: apply,
+    });
     render(<DiseasePanel />);
-    fireEvent.change(screen.getByRole("searchbox", { name: "جست‌وجوی بیماری" }), { target: { value: "صفرا" } });
+    fireEvent.change(screen.getByRole("searchbox", { name: "جست‌وجوی بیماری" }), {
+      target: { value: "صفرا" },
+    });
     expect(screen.getByText("سنگ کیسهٔ صفرا")).toBeTruthy();
     expect(screen.queryByText("آسم")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "نمایش کیسهٔ صفرا در مدل" }));
-    expect(apply).toHaveBeenCalledWith({ action: "set_layer_visibility", system: "digestive", visible: true });
+    expect(apply).toHaveBeenCalledWith({
+      action: "set_layer_visibility",
+      system: "digestive",
+      visible: true,
+    });
     expect(apply).toHaveBeenCalledWith({ action: "focus_organ", organ_id: "gallbladder" });
+  });
+
+  it("simulates pathology overlay, rhythm, and symptoms on 3D organs", () => {
+    useInterfaceLanguage.setState({ language: "fa" });
+    const apply = vi.fn();
+    useSceneStore.setState({
+      genderModel: "male",
+      pathologyOverlays: {},
+      organs: {
+        pulmonary_trunk: { organ_id: "pulmonary_trunk", system: "cardiovascular" },
+        femoral_vein_l: { organ_id: "femoral_vein_l", system: "cardiovascular" },
+      } as never,
+      applyCommand: apply,
+    });
+    render(<DiseasePanel />);
+    fireEvent.change(screen.getByRole("searchbox", { name: "جست‌وجوی بیماری" }), {
+      target: { value: "آمبولی ریه" },
+    });
+    expect(screen.getByText("آمبولی ریه و ترومبوز ورید عمقی (PE / DVT)")).toBeTruthy();
+    expect(screen.getByText("تنگی نفس ناگهانی")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /شبیه‌سازی اثر بیماری روی مدل ۳D/i }));
+    expect(apply).toHaveBeenCalledWith({ action: "clear_pathology_overlays" });
+    expect(apply).toHaveBeenCalledWith({
+      action: "apply_pathology_overlay",
+      organ_id: "pulmonary_trunk",
+      pathology: "stenosis",
+      severity: 0.92,
+    });
+    expect(apply).toHaveBeenCalledWith({
+      action: "set_heart_rhythm",
+      rhythm: "sinus_tachycardia",
+    });
+    expect(apply).toHaveBeenCalledWith({
+      action: "focus_organ",
+      organ_id: "pulmonary_trunk",
+    });
   });
 });

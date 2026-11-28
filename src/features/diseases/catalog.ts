@@ -1,9 +1,21 @@
+import type { HeartRhythmId } from "@/lib/schemas";
 import { normalizeMedicalSearchTerm } from "./diseaseCorrelationEngine";
+
+export type PathologyVisualKind =
+  | "ischemia"
+  | "inflammation"
+  | "fibrosis"
+  | "effusion"
+  | "hemorrhage"
+  | "stenosis"
+  | "demyelination"
+  | "stone"
+  | "hypertrophy";
 
 /**
  * Curated clinical pathology definition connecting anatomical structures
  * to diseases documented in Robbins & Cotran Pathologic Basis of Disease (10th ed),
- * Harrison's Principles of Internal Medicine (21st ed), and Cecil Medicine (2024).
+ * Harrison's Principles of Internal Medicine (21st ed), Schwartz's Surgery, and Braunwald's Heart Disease.
  */
 export interface Disease {
   id: string;
@@ -12,6 +24,15 @@ export interface Disease {
   summary: { fa: string; en: string };
   effect: { fa: string; en: string };
   clinicalSigns?: { fa: string; en: string };
+  symptoms?: { fa: string[]; en: string[] };
+  redFlags?: { fa: string; en: string };
+  diagnosticCriteria?: { fa: string; en: string };
+  regionalEffects?: { fa: string; en: string };
+  pathologyVisual?: {
+    kind: PathologyVisualKind;
+    severity: number;
+    rhythmId?: HeartRhythmId;
+  };
   aliases: string[];
   source: string;
   sites: {
@@ -42,6 +63,23 @@ export const diseases: Disease[] = [
       fa: "درد فشاری پشت جناغ، انتشار به بازوی چپ، تنگی نفس و تغییرات قطعه ST در نوار قلب.",
       en: "Substernal crushing chest pain radiating to the left arm, dyspnea, and ST-segment elevations.",
     },
+    symptoms: {
+      fa: ["درد فشاری شدید پشت جناغ (>۲۰ دقیقه)", "تعریق سرد (دیافورز)", "تهوع و تنگی نفس", "اضطراب و احساس مرگ قریب‌الوقوع"],
+      en: ["Crushing substernal chest pain (>20 min)", "Diaphoresis (cold sweat)", "Dyspnea & nausea", "Sense of impending doom"],
+    },
+    regionalEffects: {
+      fa: "انتشار درد به بازوی چپ، گردن، فک تحتانی و اپی‌گاستر (درماتوم‌های T1-T4) + افت پرفیوژن مغزی و کلیوی.",
+      en: "Pain radiation to left arm, neck, jaw & epigastrium (T1–T4 dermatomes) + systemic hypoperfusion.",
+    },
+    diagnosticCriteria: {
+      fa: "صعود تروپونین I/T + صعود/نزول ST در دو لید مجاور ECG (STEMI/NSTEMI).",
+      en: "Elevated cardiac Troponin I/T + ST-segment elevation/depression in ≥2 contiguous ECG leads.",
+    },
+    redFlags: {
+      fa: "افت فشار خون، ادم حاد ریه، آریتمی بطنی (VT/VF) — نیاز به PCI فوری (<۹۰ دقیقه).",
+      en: "Hypotension, acute pulmonary edema, VT/VF — immediate PCI (<90 min) required.",
+    },
+    pathologyVisual: { kind: "ischemia", severity: 0.92, rhythmId: "ventricular_tachycardia" },
     aliases: ["سکته قلبی", "حمله قلبی", "میوکارد", "کرونر", "infarction", "heart attack", "mi", "coronary"],
     source: "Robbins & Cotran 10th Ed, Ch 12 (The Heart) / Harrison's 21st Ed, Ch 269",
     sites: [
@@ -765,10 +803,769 @@ export const diseases: Disease[] = [
       },
     ],
   },
+  // ==========================================
+  // HIGH-YIELD CLINICAL EXPANSION (Harrison's / Robbins / Schwartz / Braunwald)
+  // ==========================================
+  {
+    id: "pulmonary-embolism",
+    category: "respiratory",
+    name: { fa: "آمبولی ریه و ترومبوز ورید عمقی (PE / DVT)", en: "Pulmonary Embolism & DVT" },
+    summary: {
+      fa: "انسداد شریان‌های ریوی توسط لخته خون مهاجرت‌کرده عمدتاً از وریدهای عمقی اندام تحتانی (فمورال و ایلیاک).",
+      en: "Occlusion of pulmonary arterial branches by a thrombus originating predominantly from deep veins of the lower extremities.",
+    },
+    effect: {
+      fa: "افزایش ناگهانی مقاومت عروق ریه، کشش حاد بطن راست (Cor Pulmonale حاد)، هیپوکسمی و نارسایی گردش خون.",
+      en: "Acute pulmonary hypertension, right ventricular strain/failure, V/Q mismatch hypoxemia, and obstructive shock.",
+    },
+    symptoms: {
+      fa: ["تنگی نفس ناگهانی", "درد قفسه سینه پلورتیک", "تاکی‌کاردی و تاکی‌پنه", "تورم و درد یک‌طرفه ساق یا ران"],
+      en: ["Sudden-onset dyspnea", "Pleuritic chest pain", "Tachycardia & tachypnea", "Unilateral leg swelling & tenderness"],
+    },
+    regionalEffects: {
+      fa: "منشأ ترومبوز در ورید فمورال/ایلیاک ← مهاجرت به تنه ریوی و شریان‌های لوب تحتانی ریه + فشار بر بطن راست.",
+      en: "Femoral/iliac venous thrombus → embolization to pulmonary trunk & lobar arteries + RV overload.",
+    },
+    diagnosticCriteria: {
+      fa: "امتیاز Wells > ۴ ← CT آنژیوگرافی ریه (CTPA) با نقص پرشدگی؛ در احتمال پایین: D-dimer.",
+      en: "Wells Score >4 → CT Pulmonary Angiography (CTPA) filling defect; D-dimer rule-out if low pretest probability.",
+    },
+    redFlags: {
+      fa: "آمبولی وسیع با افت فشار خون (<۹۰ mmHg) یا سنکوپ — نیاز به ترومبولیز فوری.",
+      en: "Massive PE with hypotension (<90 mmHg) or syncope — urgent systemic thrombolysis.",
+    },
+    pathologyVisual: { kind: "stenosis", severity: 0.92, rhythmId: "sinus_tachycardia" },
+    aliases: ["آمبولی ریه", "لخته ریه", "ترومبوز", "dvt", "pe", "pulmonary embolism", "wells"],
+    source: "Harrison's 21st Ed, Ch 279 / Robbins 10th Ed, Ch 15",
+    sites: [
+      {
+        fa: "تنه و شریان‌های ریوی",
+        en: "Pulmonary trunk & arteries",
+        male: ["pulmonary_trunk", "right_pulmonary_artery", "left_pulmonary_artery"],
+        female: [],
+      },
+      {
+        fa: "وریدهای عمقی فمورال و ایلیاک",
+        en: "Femoral & iliac deep veins",
+        male: ["femoral_vein_l", "femoral_vein_r", "common_iliac_vein_l", "common_iliac_vein_r"],
+        female: [],
+      },
+      {
+        fa: "لوب‌های تحتانی ریه",
+        en: "Inferior lung lobes",
+        male: ["inferior_lobe_of_right_lung", "inferior_lobe_of_left_lung"],
+        female: [],
+      },
+    ],
+  },
+  {
+    id: "heart-failure",
+    category: "cardiovascular",
+    name: { fa: "نارسایی احتقانی قلب (CHF)", en: "Congestive Heart Failure" },
+    summary: {
+      fa: "ناتوانی بطن‌ها در پمپاژ خون کافی برای تأمین نیاز متابولیک بافت‌ها یا پرشدگی با فشارهای نرمال.",
+      en: "Inability of the heart to pump blood at a rate commensurate with tissue metabolic demands or only at elevated filling pressures.",
+    },
+    effect: {
+      fa: "هیپرتروفی و اتساع بطنی، احتقان وریدی ریه (ادم ریه)، و احتباس مایعات سیستمیک.",
+      en: "Ventricular remodeling/dilation, pulmonary venous congestion (alveolar edema), and systemic fluid overload.",
+    },
+    symptoms: {
+      fa: ["تنگی نفس فعالیتی و ارتوپنه", "تنگی نفس حمله‌ای شبانه (PND)", "خستگی زودرس", "ادم اندام تحتانی"],
+      en: ["Exertional dyspnea & orthopnea", "Paroxysmal nocturnal dyspnea (PND)", "Fatigue", "Peripheral pitting edema"],
+    },
+    regionalEffects: {
+      fa: "افزایش فشار دهلیز چپ ← پس‌زدن خون به عروق و لوب‌های تحتانی ریه ← ادم بینابینی ریه.",
+      en: "Elevated LA pressure → pulmonary venous congestion in bilateral lower lung lobes.",
+    },
+    diagnosticCriteria: {
+      fa: "معیارهای Framingham + افزایش BNP/NT-proBNP + اکوکاردیوگرافی (HFrEF: LVEF ≤۴۰٪).",
+      en: "Framingham criteria + elevated BNP/NT-proBNP + Echocardiography (HFrEF if LVEF ≤40%).",
+    },
+    redFlags: {
+      fa: "ادم حاد ریوی با خلط کف‌آلود صورتی و هیپوکسی شدید.",
+      en: "Flash pulmonary edema with pink frothy sputum and severe hypoxemia.",
+    },
+    pathologyVisual: { kind: "hypertrophy", severity: 0.85, rhythmId: "third_heart_sound" },
+    aliases: ["نارسایی قلب", "احتقان قلب", "chf", "hfref", "heart failure", "s3"],
+    source: "Braunwald's Heart Disease 12th Ed / Harrison's 21st Ed, Ch 257",
+    sites: [
+      {
+        fa: "بطن چپ و دهلیز چپ",
+        en: "Left ventricle & atrium",
+        male: ["left_ventricle", "left_atrium", "right_ventricle"],
+        female: [],
+      },
+      {
+        fa: "لوب‌های تحتانی ریه (احتقان)",
+        en: "Lower lung lobes (congestion)",
+        male: ["inferior_lobe_of_right_lung", "inferior_lobe_of_left_lung"],
+        female: [],
+      },
+    ],
+  },
+  {
+    id: "aortic-stenosis",
+    category: "cardiovascular",
+    name: { fa: "تنگی دریچه آئورت (Aortic Stenosis)", en: "Aortic Valve Stenosis" },
+    summary: {
+      fa: "تنگی پیش‌رونده خروجی بطن چپ به دلیل کلسیفیکاسیون دژنراتیو یا دریچه دولتی (Bicuspid).",
+      en: "Progressive narrowing of the aortic valve orifice due to age-related calcification or congenital bicuspid valve.",
+    },
+    effect: {
+      fa: "افزایش شدید پس‌بار (Afterload)، هیپرتروفی هم‌مرکز بطن چپ و کاهش خون‌رسانی کرونری و مغزی در فعالیت.",
+      en: "Severe pressure overload, concentric LV hypertrophy, and fixed cardiac output during exertion.",
+    },
+    symptoms: {
+      fa: ["سه‌گانه کلاسیک: آنژین صدری", "سنکوپ فعالیتی", "تنگی نفس ناشی از نارسایی قلب"],
+      en: ["Classic triad: Angina pectoris", "Exertional syncope", "Dyspnea on exertion"],
+    },
+    regionalEffects: {
+      fa: "تنگی ریشه آئورت صعودی ← هیپرتروفی جبرانی دیواره بطن چپ + کاهش پرفیوژن کرونری.",
+      en: "Ascending aortic outflow obstruction → concentric LV hypertrophy & coronary hypoperfusion.",
+    },
+    diagnosticCriteria: {
+      fa: "سوفل سیستولیک کرشندو-دکرشندو در فضای دوم بین‌دنده‌ای راست با انتشار به کاروتید + اکو (AVA < ۱.۰ cm²).",
+      en: "Crescendo-decrescendo systolic murmur at RUSB radiating to carotids + Echo (AVA <1.0 cm²).",
+    },
+    redFlags: {
+      fa: "شروع سنکوپ یا نارسایی قلب — بقای متوسط بدون جراحی (SAVR/TAVR) کمتر از ۲-۳ سال.",
+      en: "Onset of syncope or heart failure — urgent valve replacement (SAVR/TAVR) indicated.",
+    },
+    pathologyVisual: { kind: "stenosis", severity: 0.85, rhythmId: "aortic_stenosis" },
+    aliases: ["تنگی آئورت", "دریچه آئورت", "سوفل آئورت", "aortic stenosis", "tavr"],
+    source: "Braunwald's 12th Ed / Harrison's 21st Ed, Ch 261",
+    sites: [
+      {
+        fa: "آئورت صعودی و بطن چپ",
+        en: "Ascending aorta & left ventricle",
+        male: ["ascending_aorta", "left_ventricle"],
+        female: [],
+      },
+    ],
+  },
+  {
+    id: "aortic-dissection",
+    category: "cardiovascular",
+    name: { fa: "دیسکسیون حاد آئورت", en: "Acute Aortic Dissection" },
+    summary: {
+      fa: "پارگی لایه انتیما آئورت و ورود خون با فشار بالا به داخل لایه مدیا که موجب ایجاد لومن کاذب و گسترش طولی می‌شود.",
+      en: "Intimal tear allowing high-pressure blood to dissect between the media layers of the aorta, creating a false lumen.",
+    },
+    effect: {
+      fa: "پارگی کشنده آئورت، تامپوناد قلبی، نارسایی حاد آئورت و ایسکمی شاخه‌های حیاتی.",
+      en: "Catastrophic aortic rupture, hemopericardium/tamponade, acute aortic regurgitation, and branch vessel malperfusion.",
+    },
+    symptoms: {
+      fa: ["درد ناگهانی و پاره‌کننده قفسه سینه با انتشار به بین دو کتف", "تعریق شدید", "اختلاف نبض و فشار خون دو دست"],
+      en: ["Sudden 'tearing' chest/back pain radiating interscapularly", "Diaphoresis", "Pulse/BP differential between arms"],
+    },
+    regionalEffects: {
+      fa: "گسترش پارگی از آئورت صعودی به آئورت توراسیک نزولی و شکمی ← تهدید شریان‌های کرونر، کاروتید و کلیوی.",
+      en: "Propagation along ascending, thoracic & abdominal aorta → threatens coronary, carotid & renal branches.",
+    },
+    diagnosticCriteria: {
+      fa: "CT آنژیوگرافی آئورت با فلپ انتیمال و دو لومن (طبقه‌بندی Stanford Type A / B).",
+      en: "CT Angiography showing intimal flap & true/false lumens (Stanford Type A vs B).",
+    },
+    redFlags: {
+      fa: "اورژانس جراحی قلب (Type A): کنترل فوری فشار خون (بتابلوکر IV قبل از وازودیلاتور) و جراحی اورژانسی.",
+      en: "Type A surgical emergency: immediate IV beta-blocker (esmolol/labetalol) + emergent surgery.",
+    },
+    pathologyVisual: { kind: "hemorrhage", severity: 0.96, rhythmId: "sinus_tachycardia" },
+    aliases: ["دیسکسیون آئورت", "پارگی آئورت", "aortic dissection", "stanford"],
+    source: "Schwartz's Principles of Surgery 11th Ed / Harrison's 21st Ed, Ch 274",
+    sites: [
+      {
+        fa: "آئورت صعودی، توراسیک و شکمی",
+        en: "Ascending, thoracic & abdominal aorta",
+        male: ["ascending_aorta", "thoracic_aorta", "abdominal_aorta"],
+        female: [],
+      },
+    ],
+  },
+  {
+    id: "tension-pneumothorax",
+    category: "respiratory",
+    name: { fa: "پنوموتوراکس فشارنده (Tension Pneumothorax)", en: "Tension Pneumothorax" },
+    summary: {
+      fa: "تجمع یک‌طرفه هوا در فضای پلور با مکانیسم دریچه یک‌طرفه که فشار داخل قفسه سینه را به شدت بالا می‌برد.",
+      en: "One-way valve air trapping in the pleural cavity causing progressive intrathoracic pressure rise and mediastinal shift.",
+    },
+    effect: {
+      fa: "کلاپس کامل ریه درگیر، جابجایی مدیاستن و نای به سمت مقابل، خم‌شدن وریدهای اجوف و شوک انسدادی کشنده.",
+      en: "Complete ipsilateral lung collapse, contralateral tracheal/mediastinal shift, obstructed venous return, and cardiac arrest.",
+    },
+    symptoms: {
+      fa: ["تنگی نفس شدید و ناگهانی", "درد تیز قفسه سینه", "تندنفسی و سیانوز", "اضطراب شدید"],
+      en: ["Severe acute dyspnea", "Sharp ipsilateral chest pain", "Cyanosis & tachypnea", "Agitation"],
+    },
+    regionalEffects: {
+      fa: "فشار بر فضای پلور راست ← کلاپس لوب‌های ریه و جابجایی نای (Tracheal Deviation) به سمت مقابل.",
+      en: "Pleural pressure build-up → lung lobe collapse & contralateral tracheal deviation.",
+    },
+    diagnosticCriteria: {
+      fa: "تشخیص بالینی! کاهش صداهای تنفسی یک‌طرفه + هیپررزونانس در دق + افت فشار + برجستگی وریدهای گردن (JVD).",
+      en: "Clinical diagnosis (do NOT delay for CXR!): absent breath sounds + hyperresonance + hypotension + JVD.",
+    },
+    redFlags: {
+      fa: "نیاز به دکمپرسیون سوزنی فوری (Needle Decompression) و سپس تعبیه چست‌تیوب در مثلث ایمن.",
+      en: "Immediate needle thoracostomy followed by Tube Thoracostomy (Safe Triangle).",
+    },
+    pathologyVisual: { kind: "effusion", severity: 0.95, rhythmId: "sinus_tachycardia" },
+    aliases: ["پنوموتوراکس", "هوا در ریه", "کلاپس ریه", "pneumothorax", "tension"],
+    source: "ATLS 10th Ed / Schwartz's Surgery 11th Ed",
+    sites: [
+      {
+        fa: "فضای پلور و ریه راست",
+        en: "Pleura & right lung",
+        male: ["pleura", "superior_lobe_of_right_lung", "inferior_lobe_of_right_lung", "trachea"],
+        female: [],
+      },
+    ],
+  },
+  {
+    id: "acute-meningitis",
+    category: "nervous",
+    name: { fa: "مننژیت حاد باکتریال", en: "Acute Bacterial Meningitis" },
+    summary: {
+      fa: "التهاب چرکی حاد پرده‌های مننژ (عنکبوتیه و نرم‌شامه) و فضای زیرعنکبوتیه ناشی از عفونت باکتریال.",
+      en: "Acute purulent inflammation of the meninges and subarachnoid space driven by bacterial invasion.",
+    },
+    effect: {
+      fa: "ادم مغزی، افزایش فشار داخل جمجمه (ICP)، تحریک شدید ریشه‌های نخاعی و آسیب نورون‌های قشر مغز.",
+      en: "Cerebral edema, elevated intracranial pressure, meningeal/nerve root irritation, and potential herniation.",
+    },
+    symptoms: {
+      fa: ["سردرد شدید", "تب بالا", "سفتی گردن (Nuchal Rigidity)", "ترس از نور (فتوفوبیا) و تغییر سطح هوشیاری"],
+      en: ["Severe headache", "High fever", "Nuchal rigidity (neck stiffness)", "Photophobia & altered mental status"],
+    },
+    regionalEffects: {
+      fa: "التهاب منتشر در سخت‌شامه نخاعی (Spinal Dura) و عروق مننژی ← مثبت‌شدن علائم کرنیگ و برودزینسکی.",
+      en: "Diffuse meningeal & spinal dural inflammation → positive Kernig & Brudzinski signs.",
+    },
+    diagnosticCriteria: {
+      fa: "پونکسیون کمری (LP): فشار بازشدن بالا، پلئوسیتوز PMN، پروتئین بالا و گلوکز پایین CSF.",
+      en: "Lumbar Puncture: elevated opening pressure, PMN pleocytosis, high protein, low CSF glucose.",
+    },
+    redFlags: {
+      fa: "پتشی/پورپورا، افت هوشیاری یا ادم پاپی — آنتی‌بیوتیک تجربی IV فوری + دگزامتازون.",
+      en: "Petechial rash, coma, or papilledema — immediate empiric IV antibiotics + dexamethasone.",
+    },
+    pathologyVisual: { kind: "inflammation", severity: 0.9 },
+    aliases: ["مننژیت", "التهاب مننژ", "سفتی گردن", "meningitis", "lp"],
+    source: "Harrison's 21st Ed, Ch 138 / Robbins 10th Ed, Ch 28",
+    sites: [
+      {
+        fa: "سخت‌شامه نخاعی و شریان‌های مننژی",
+        en: "Spinal dura & meningeal arteries",
+        male: ["spinal_dura", "middle_meningeal_artery_l", "middle_meningeal_artery_r"],
+        female: [],
+      },
+    ],
+  },
+  {
+    id: "subarachnoid-hemorrhage",
+    category: "nervous",
+    name: { fa: "خونریزی زیرعنکبوتیه (SAH)", en: "Subarachnoid Hemorrhage" },
+    summary: {
+      fa: "ورود ناگهانی خون شریانی به فضای زیرعنکبوتیه، در ۸۵٪ موارد ناشی از پارگی آنوریسم ساکولار (توت‌فرنگی) در حلقه ویلیس.",
+      en: "Sudden arterial bleeding into the subarachnoid space, most commonly from rupture of a saccular aneurysm in the Circle of Willis.",
+    },
+    effect: {
+      fa: "افزایش ناگهانی ICP، وازواسپاسم تأخیری شریان‌های مغزی، هیدروسفالی حاد و مرگ یا ناتوانی شدید.",
+      en: "Sudden ICP spike, delayed cerebral vasospasm, acute hydrocephalus, and high mortality.",
+    },
+    symptoms: {
+      fa: ["سردرد صاعقه‌ای (Thunderclap - بدترین سردرد عمر)", "تهوع و استفراغ جهنده", "سفتی گردن", "کاهش هوشیاری"],
+      en: ["Thunderclap headache ('worst headache of life')", "Vomiting", "Neck stiffness", "Transient loss of consciousness"],
+    },
+    regionalEffects: {
+      fa: "پارگی شریان مغزی میانی/قدامی ← تجمع خون در فضای زیرعنکبوتیه مغزی و نخاعی (CSF خون‌آلود).",
+      en: "MCA/ACA aneurysm rupture → blood extravasation along cranial & spinal subarachnoid space.",
+    },
+    diagnosticCriteria: {
+      fa: "CT اسکن مغز بدون کنتراست در ۶ ساعت اول + در صورت منفی‌بودن، LP برای زانتوکرومی.",
+      en: "Non-contrast Head CT (<6h) + Lumbar Puncture for xanthochromia if CT is negative.",
+    },
+    redFlags: {
+      fa: "ریسک خونریزی مجدد و وازواسپاسم (روز ۴-۱۴) — نیمودیپین + کویلینگ/کلیپینگ فوری.",
+      en: "Rebleeding & vasospasm risk — nimodipine + urgent endovascular coiling/clipping.",
+    },
+    pathologyVisual: { kind: "hemorrhage", severity: 0.95 },
+    aliases: ["خونریزی مغزی", "زیرعنکبوتیه", "آنوریسم مغزی", "sah", "thunderclap"],
+    source: "Harrison's 21st Ed, Ch 421 / Robbins 10th Ed, Ch 28",
+    sites: [
+      {
+        fa: "شریان‌های حلقه ویلیس و سخت‌شامه",
+        en: "Circle of Willis arteries & spinal dura",
+        male: ["middle_cerebral_artery_m1_segment_l", "anterior_cerebral_artery_l", "spinal_dura"],
+        female: [],
+      },
+    ],
+  },
+  {
+    id: "multiple-sclerosis",
+    category: "nervous",
+    name: { fa: "مالتیپل اسکلروزیس (MS)", en: "Multiple Sclerosis" },
+    summary: {
+      fa: "بیماری خودایمنی دمیلینه‌کننده مزمن در سیستم عصبی مرکزی که با پلاک‌های التهابی در ماده سفید مغز، عصب بینایی و نخاع مشخص می‌شود.",
+      en: "Chronic autoimmune demyelinating disorder of the CNS marked by inflammatory plaques in optic nerves, brain, and spinal cord.",
+    },
+    effect: {
+      fa: "تخریب غلاف میلین و آسیب آکسونی ← کندی یا انسداد هدایت ایمپالس عصبی در زمان‌ها و مکان‌های متعدد.",
+      en: "Demyelination and axonal loss causing disseminated neurological deficits in space and time.",
+    },
+    symptoms: {
+      fa: ["تاری دید یک‌طرفه و درد حرکت چشم (نوریت اپتیک)", "گزگز و بی‌حسی اندام‌ها", "ضعف عضلانی و خستگی", "آتاکسی"],
+      en: ["Unilateral vision loss & painful eye movement (optic neuritis)", "Paresthesias", "Weakness & fatigue", "Ataxia"],
+    },
+    regionalEffects: {
+      fa: "درگیری کیاسمای بینایی و شاخ‌های حسی/حرکتی نخاع ← اختلال بینایی + علائم حسی-حرکتی اندام‌ها (علامت لرمیت).",
+      en: "Optic chiasm & spinal cord tract plaques → visual impairment + Lhermitte's phenomenon & motor deficits.",
+    },
+    diagnosticCriteria: {
+      fa: "معیارهای McDonald: انتشار در مکان و زمان در MRI با کنتراست + باندهای الیگوکلونال در CSF.",
+      en: "McDonald Criteria: Dissemination in space & time on MRI + CSF oligoclonal IgG bands.",
+    },
+    pathologyVisual: { kind: "demyelination", severity: 0.78 },
+    aliases: ["ام اس", "دمیلینه", "نوریت اپتیک", "ms", "multiple sclerosis"],
+    source: "Harrison's 21st Ed, Ch 436 / Robbins 10th Ed, Ch 28",
+    sites: [
+      {
+        fa: "کیاسمای بینایی و نخاع",
+        en: "Optic chiasm & spinal cord",
+        male: ["optic_chiasm_l", "optic_chiasm_r", "anterior_horn_of_spinal_cord", "posterior_horn_of_spinal_cord"],
+        female: [],
+      },
+    ],
+  },
+  {
+    id: "bells-palsy",
+    category: "nervous",
+    name: { fa: "فلج بل (فلج محیطی عصب هفتم)", en: "Bell's Palsy (CN VII)" },
+    summary: {
+      fa: "التهاب حاد و ادم عصب زوج هفتم مغزی (عصب فاسیال) در داخل کانال استخوانی تمپورال که سبب فلج یک‌طرفه عضلات صورت می‌شود.",
+      en: "Acute idiopathic inflammation and compression of Cranial Nerve VII (facial nerve) causing unilateral LMN facial paralysis.",
+    },
+    effect: {
+      fa: "از بین رفتن چین پیشانی، ناتوانی در بستن چشم، افتادگی گوشه لب و اختلال چشایی دو سوم قدامی زبان.",
+      en: "Loss of forehead wrinkling, lagophthalmos (inability to close eye), mouth droop, and hyperacusis/ageusia.",
+    },
+    symptoms: {
+      fa: ["افتادگی ناگهانی یک سمت صورت", "ناتوانی در بستن پلک و اشک‌ریزش", "کاهش حس چشایی", "درد پشت گوش"],
+      en: ["Sudden unilateral facial droop", "Inability to close eyelid", "Altered taste", "Postauricular pain"],
+    },
+    regionalEffects: {
+      fa: "آسیب هسته/تنه عصب VII محیطی ← درگیری هم‌زمان نیمه فوقانی و تحتانی صورت (برخلاف سکته مغزی!).",
+      en: "LMN Facial Nerve VII lesion → affects BOTH upper (forehead) and lower ipsilateral face.",
+    },
+    diagnosticCriteria: {
+      fa: "تشخیص بالینی با رد علائم مرکزی (عدم حفظ چین پیشانی) و بررسی وجود وزیکول در گوش (سندرم رمزی هانت).",
+      en: "Clinical diagnosis: upper + lower facial weakness; rule out Ramsay Hunt zoster vesicles.",
+    },
+    pathologyVisual: { kind: "inflammation", severity: 0.72 },
+    aliases: ["فلج بل", "فلج صورت", "عصب فاسیال", "bells palsy", "cn7", "facial nerve"],
+    source: "Harrison's 21st Ed, Ch 433",
+    sites: [
+      {
+        fa: "عصب فاسیال (زوج VII)",
+        en: "Facial nerve (CN VII)",
+        male: ["facial_nerve_vii_l", "facial_nerve_vii_r"],
+        female: [],
+      },
+    ],
+  },
+  {
+    id: "lumbar-disc-herniation",
+    category: "skeletal",
+    name: { fa: "فتق دیسک بین‌مهره‌ای کمر و سیاتیک", en: "Lumbar Disc Herniation & Sciatica" },
+    summary: {
+      fa: "فتق نوکلئوس پولپوزوس از طریق پارگی آنولوس فیبروزوس (عمدتاً در L4-L5 و L5-S1) و فشار بر ریشه‌های عصبی نخاعی.",
+      en: "Posterior/posterolateral protrusion of the nucleus pulposus (most commonly L4–L5 or L5–S1) compressing adjacent nerve roots.",
+    },
+    effect: {
+      fa: "رادیکولوپاتی کمری، التهاب عصب سیاتیک، ضعف عضلانی درماتومی و در موارد شدید سندرم دم اسب (Cauda Equina).",
+      en: "Lumbar radiculopathy, sciatic pain, myotomal weakness, and in massive central herniation, Cauda Equina Syndrome.",
+    },
+    symptoms: {
+      fa: ["کمردرد تیرکشنده به باسن و پشت پا (سیاتیک)", "گزگز و بی‌حسی ساق و کف پا", "ضعف دورسی‌فلکشن یا پلانتارفلکشن پا"],
+      en: ["Radiating low back pain down posterior leg", "Dermatomal paresthesia", "Foot drop or plantarflexion weakness"],
+    },
+    regionalEffects: {
+      fa: "فشار دیسک L4-L5 / L5-S1 ← تحریک عصب سیاتیک در مسیر اندام تحتانی + مثبت‌شدن تست SLR.",
+      en: "L4–L5 / L5–S1 compression → sciatic nerve irritation along lower extremity; positive Straight Leg Raise.",
+    },
+    diagnosticCriteria: {
+      fa: "تست بالا آوردن پای صاف (SLR) + کاهش رفلکس آشیل (S1) + MRI ستون فقرات کمری.",
+      en: "Positive Straight Leg Raise (SLR) + diminished ankle jerk (S1) + Lumbar Spine MRI.",
+    },
+    redFlags: {
+      fa: "بی‌حسی زینی (Saddle Anesthesia) و بی‌اختیاری ادرار ← سندرم دم اسب (جراحی اورژانسی!).",
+      en: "Saddle anesthesia & urinary retention/incontinence → Cauda Equina Syndrome (emergent decompression!).",
+    },
+    pathologyVisual: { kind: "inflammation", severity: 0.82 },
+    aliases: ["دیسک کمر", "سیاتیک", "فتق دیسک", "دم اسب", "disc herniation", "sciatica", "l4-l5"],
+    source: "Magee Orthopedic Physical Assessment 7th Ed / Harrison's 21st Ed, Ch 14",
+    sites: [
+      {
+        fa: "دیسک‌های L4-L5 و L5-S1 و دم اسب",
+        en: "L4-L5 / L5-S1 discs & Cauda equina",
+        male: ["intervertebral_disc_l4_l5", "intervertebral_disc_l5_s1", "cauda_equina"],
+        female: [],
+      },
+      {
+        fa: "عصب سیاتیک",
+        en: "Sciatic nerve",
+        male: ["sciatic_nerve_l", "sciatic_nerve_r"],
+        female: [],
+      },
+    ],
+  },
+  {
+    id: "carpal-tunnel-syndrome",
+    category: "nervous",
+    name: { fa: "سندرم تونل کارپال (CTS)", en: "Carpal Tunnel Syndrome" },
+    summary: {
+      fa: "گیرافتادگی و فشردگی عصب مدین (Median Nerve) در حین عبور از تونل مچ دستی زیر رتیناکولوم فلکسور.",
+      en: "Compression neuropathy of the median nerve within the carpal tunnel beneath the flexor retinaculum at the wrist.",
+    },
+    effect: {
+      fa: "دمیلیناسیون موضعی عصب مدین، درد شبانه و در مراحل پیشرفته آتروفی عضلات تنار (شست).",
+      en: "Focal demyelination, nocturnal paresthesias in digits 1–3.5, and late thenar eminence atrophy.",
+    },
+    symptoms: {
+      fa: ["گزگز و خواب‌رفتگی انگشتان شست، اشاره و میانی", "تشدید درد در شب (بهبود با تکان دادن دست)", "کاهش قدرت گرفتن اشیاء"],
+      en: ["Paresthesia of thumb, index & middle fingers", "Nocturnal waking (flick sign)", "Weak grip / dropping objects"],
+    },
+    regionalEffects: {
+      fa: "فشار در کپسول مفصل مچ دست ← اختلال حس سطح پالمار ۳.۵ انگشت لترال و ضعف ابداکشن شست.",
+      en: "Wrist tunnel compression → palmar sensory loss in lateral 3.5 digits & abductor pollicis brevis weakness.",
+    },
+    diagnosticCriteria: {
+      fa: "تست‌های Phalen و Tinel مثبت + تأیید با الکترومیوگرافی و سرعت هدایت عصبی (NCS/EMG).",
+      en: "Positive Phalen & Tinel signs + Nerve Conduction Study (NCS) slowing across wrist.",
+    },
+    pathologyVisual: { kind: "stenosis", severity: 0.7 },
+    aliases: ["تونل کارپال", "عصب مدین", "خواب رفتن دست", "cts", "carpal tunnel", "median nerve"],
+    source: "Magee Orthopedic Assessment 7th Ed / Bates' Guide 13th Ed",
+    sites: [
+      {
+        fa: "عصب مدین و مفصل مچ دست",
+        en: "Median nerve & radiocarpal joint",
+        male: ["median_nerve_l", "median_nerve_r", "articular_capsule_of_radiocarpal_joint_l", "articular_capsule_of_radiocarpal_joint_r"],
+        female: [],
+      },
+    ],
+  },
+  {
+    id: "acute-cholecystitis",
+    category: "digestive",
+    name: { fa: "کوله‌سیستیت حاد (التهاب کیسه صفرا)", en: "Acute Cholecystitis" },
+    summary: {
+      fa: "التهاب حاد دیواره کیسه صفرا عمدتاً در اثر گیر افتادن سنگ در مجرای سیستیک و اتساع و ایسکمی ثانویه.",
+      en: "Acute gallbladder inflammation typically triggered by cystic duct gallstone impaction causing distension and secondary infection.",
+    },
+    effect: {
+      fa: "ادم، ایسکمی جدار کیسه صفرا و در صورت عدم درمان: گانگرن، آمپیم یا سوراخ‌شدگی کیسه صفرا.",
+      en: "Wall edema, ischemia, and risk of gangrenous cholecystitis, empyema, or perforation.",
+    },
+    symptoms: {
+      fa: ["درد شدید و مداوم ربع فوقانی راست شکم (RUQ) >۶ ساعت", "انتشار درد به کتف راست", "تب، تهوع و استفراغ"],
+      en: ["Persistent RUQ pain (>6 hours)", "Radiation to right scapula", "Fever, nausea & vomiting"],
+    },
+    regionalEffects: {
+      fa: "التهاب کیسه صفرا و مجرای صفراوی ← تحریک عصب فرنیک و درد ارجاعی به شانه/کتف راست + علامت مورفی مثبت.",
+      en: "Gallbladder/bile duct inflammation → referred right scapular pain & positive Murphy's sign.",
+    },
+    diagnosticCriteria: {
+      fa: "علامت مورفی مثبت + سونوگرافی RUQ (ضخامت دیواره >۳ mm، مایع اطراف کیسه، مورفی سونوگرافیک).",
+      en: "Murphy's sign + RUQ Ultrasound (wall thickening >3 mm, pericholecystic fluid, sonographic Murphy's).",
+    },
+    pathologyVisual: { kind: "inflammation", severity: 0.84 },
+    aliases: ["کوله سیستیت", "التهاب کیسه صفرا", "مورفی", "cholecystitis", "murphy", "gallbladder"],
+    source: "Schwartz's Principles of Surgery 11th Ed, Ch 32",
+    sites: [
+      {
+        fa: "کیسه صفرا و مجرای صفراوی",
+        en: "Gallbladder & bile duct",
+        male: ["gallbladder", "bile_duct"],
+        female: [],
+      },
+    ],
+  },
+  {
+    id: "intestinal-obstruction",
+    category: "digestive",
+    name: { fa: "انسداد حاد روده باریک (SBO)", en: "Small Bowel Obstruction" },
+    summary: {
+      fa: "توقف مکانیکی عبور محتویات روده باریک (عمدتاً ناشی از چسبندگی‌های پس از جراحی، فتق یا تومور).",
+      en: "Mechanical blockage of small intestinal luminal transit, most often due to postoperative adhesions or hernias.",
+    },
+    effect: {
+      fa: "اتساع شدید لوپ‌های روده، ازدست‌دادن شدید آب و الکترولیت (Third-spacing) و خطر ایسکمی و نکروز روده (Strangulation).",
+      en: "Proximal bowel distension, massive third-space fluid loss, and risk of strangulation necrosis.",
+    },
+    symptoms: {
+      fa: ["دردهای کولیکی متناوب شکم", "استفراغ مکرر (زرد-سبز صفراوی)", "اتساع شکم", "عدم دفع گاز و مدفوع"],
+      en: ["Colicky abdominal pain", "Bilious vomiting", "Abdominal distension", "Obstipation (no flatus/stool)"],
+    },
+    regionalEffects: {
+      fa: "اتساع ژژنوم و ایلئوم ← افزایش فشار بر دیافراگم (تنگی نفس) و دهیدراتاسیون سیستمیک.",
+      en: "Jejunal/ileal distension → diaphragmatic elevation & severe hypovolemia.",
+    },
+    diagnosticCriteria: {
+      fa: "صداهای روده‌ای فلزی (High-pitched) + رادیوگرافی شکم (سطوح آب و هوای پله‌ای) + CT شکم برای یافتن نقطه انتقال.",
+      en: "High-pitched tinkling bowel sounds + Upright X-ray (air-fluid levels) + CT transition point.",
+    },
+    redFlags: {
+      fa: "تب، تاکی‌کاردی، دفاع شکمی و لاکتات بالا ← انسداد خفه‌شده (Strangulated SBO) — لاپاراتومی اورژانسی.",
+      en: "Fever, peritoneal signs, elevated lactate → Strangulated SBO requiring emergent surgery.",
+    },
+    pathologyVisual: { kind: "stenosis", severity: 0.88 },
+    aliases: ["انسداد روده", "ایلئوس", "sbo", "bowel obstruction", "jejunum"],
+    source: "Schwartz's Principles of Surgery 11th Ed, Ch 28",
+    sites: [
+      {
+        fa: "روده باریک (ژژنوم)",
+        en: "Small intestine (jejunum)",
+        male: ["jejunum"],
+        female: [],
+      },
+    ],
+  },
+  {
+    id: "inguinal-hernia",
+    category: "digestive",
+    name: { fa: "فتق اینگوینال (مغبنی)", en: "Inguinal Hernia" },
+    summary: {
+      fa: "بیرون‌زدگی ساک صفاقی یا لوپ روده از طریق کانال اینگوینال (غیرمستقیم از حلقه داخلی یا مستقیم از مثلث هسلباخ).",
+      en: "Protrusion of peritoneal contents or bowel through the inguinal canal (indirect via internal ring or direct via Hesselbach triangle).",
+    },
+    effect: {
+      fa: "توده کشاله‌ران که با سرفه/زورزدن بزرگ می‌شود؛ در صورت گیرافتادگی (Incarceration) منجر به انسداد و ایسکمی روده می‌شود.",
+      en: "Reducible groin bulge; incarceration risks bowel obstruction and strangulation.",
+    },
+    symptoms: {
+      fa: ["توده یا برجستگی در ناحیه کشاله‌ران", "احساس سنگینی یا درد مبهم با سرفه و بلندکردن جسم سنگین"],
+      en: ["Groin bulge accentuated by coughing/Valsalva", "Dragging discomfort in inguinal region"],
+    },
+    regionalEffects: {
+      fa: "عبور محتویات شکمی از بالای رباط اینگوینال ← فشار موضعی در کانال مغبنی و تهدید لوپ‌های ژژنوم.",
+      en: "Herniation superior to the inguinal ligament threatening entrapped small bowel loops.",
+    },
+    diagnosticCriteria: {
+      fa: "معاینه بالینی در حالت ایستاده با مانور والسالوا (لمس ضربه سرفه در کانال اینگوینال).",
+      en: "Standing physical exam with Valsalva cough impulse; US if occult.",
+    },
+    redFlags: {
+      fa: "فتق غیرقابل جااندازی، سفت، دردناک و قرمز ← استرانگولاسیون (جراحی اورژانسی).",
+      en: "Irreducible, tender, erythematous bulge → strangulation requiring immediate repair.",
+    },
+    pathologyVisual: { kind: "hypertrophy", severity: 0.72 },
+    aliases: ["فتق", "اینگوینال", "مغبنی", "هسلباخ", "hernia", "inguinal", "hesselbach"],
+    source: "Schwartz's Principles of Surgery 11th Ed, Ch 37",
+    sites: [
+      {
+        fa: "رباط اینگوینال و روده باریک",
+        en: "Inguinal ligament & small bowel",
+        male: ["inguinal_ligament_l", "jejunum"],
+        female: [],
+      },
+    ],
+  },
+  {
+    id: "graves-disease",
+    category: "endocrine",
+    name: { fa: "بیماری گریوز (پرکاری خودایمنی تیروئید)", en: "Graves' Disease (Hyperthyroidism)" },
+    summary: {
+      fa: "تولید اتوآنتی‌بادی‌های محرک گیرنده TSH (TRAb) که سبب بزرگی منتشر غده تیروئید و ترشح بیش‌ازحد هورمون‌های T3/T4 می‌شود.",
+      en: "Autoimmune activation of TSH receptors by stimulating IgG antibodies, causing diffuse goiter and thyrotoxicosis.",
+    },
+    effect: {
+      fa: "افزایش شدید متابولیسم پایه، تحریک سمپاتیک قلب (تاکی‌کاردی/فیبریلاسیون دهلیزی) و اگزوفتالمی چشم.",
+      en: "Hypermetabolic state, cardiac beta-adrenergic sensitization (tachycardia/AFib), and infiltrative ophthalmopathy.",
+    },
+    symptoms: {
+      fa: ["کاهش وزن با وجود افزایش اشتها", "تپش قلب و عدم تحمل گرما", "لرزش ظریف دست‌ها (ترمور)", "بیرون‌زدگی چشم‌ها"],
+      en: ["Weight loss despite hyperphagia", "Palpitations & heat intolerance", "Fine tremor", "Exophthalmos"],
+    },
+    regionalEffects: {
+      fa: "بزرگی منتشر تیروئید در گردن ← تحریک مداوم میوکارد و گره سینوسی + التهاب بافت پشت چشم.",
+      en: "Diffuse thyroid hyperplasia → cardiac hypercontractility/tachycardia + retro-orbital inflammation.",
+    },
+    diagnosticCriteria: {
+      fa: "کاهش شدید TSH + افزایش Free T4/T3 + مثبت‌بودن TSI (TRAb) و جذب منتشر رادیوآیودین.",
+      en: "Suppressed TSH + elevated Free T4/T3 + positive TSI/TRAb + diffuse RAIU uptake.",
+    },
+    redFlags: {
+      fa: "طوفان تیروئیدی (Thyroid Storm): تب بالا، تاکی‌کاردی شدید و دلیریوم — پروپرانولول + PTU + ید.",
+      en: "Thyroid Storm: hyperpyrexia, severe tachycardia, delirium — beta-blocker + PTU + iodine.",
+    },
+    pathologyVisual: { kind: "hypertrophy", severity: 0.78, rhythmId: "sinus_tachycardia" },
+    aliases: ["گریوز", "پرکاری تیروئید", "گواتر", "تیروئید", "graves", "hyperthyroidism"],
+    source: "Harrison's 21st Ed, Ch 377 / Robbins 10th Ed, Ch 24",
+    sites: [
+      {
+        fa: "غده تیروئید",
+        en: "Thyroid gland",
+        male: ["thyroid_gland"],
+        female: [],
+      },
+      {
+        fa: "بطن چپ (تحریک متابولیک)",
+        en: "Left ventricle (thyrotoxic effect)",
+        male: ["left_ventricle"],
+        female: [],
+      },
+    ],
+  },
+  {
+    id: "splenomegaly-rupture",
+    category: "cardiovascular",
+    name: { fa: "اسپلنومگالی و پارگی طحال", en: "Splenomegaly & Splenic Rupture" },
+    summary: {
+      fa: "بزرگ‌شدن پاتولوژیک طحال (در هیپرتانسیون پورت، لنفوم یا عفونت) یا پارگی کپسول طحال به دنبال ترومای بلانت ربع فوقانی چپ.",
+      en: "Pathologic splenic enlargement or capsular laceration following blunt trauma to the left upper quadrant.",
+    },
+    effect: {
+      fa: "خونریزی سریع داخل صفاقی (هموپریتوئن) و شوک هموراژیک، یا هایپراسپلنیسم و سیتوپنی.",
+      en: "Rapid intraperitoneal hemorrhage and hemorrhagic shock, or hypersplenism with pancytopenia.",
+    },
+    symptoms: {
+      fa: ["درد شدید ربع فوقانی چپ شکم (LUQ)", "درد ارجاعی به شانه چپ (علامت Kehr)", "سرگیجه و افت فشار"],
+      en: ["Severe LUQ abdominal pain", "Referred left shoulder pain (Kehr's sign)", "Dizziness & hypotension"],
+    },
+    regionalEffects: {
+      fa: "خونریزی طحال ← تحریک دیافراگم چپ توسط خون ← درد ارجاعی شانه چپ از طریق عصب فرنیک.",
+      en: "Splenic hemorrhage irritating left hemidiaphragm → phrenic-mediated left shoulder pain.",
+    },
+    diagnosticCriteria: {
+      fa: "سونوگرافی FAST مثبت (مایع آزاد در حفره طحالی-کلیوی) یا CT شکم با کنتراست.",
+      en: "Positive FAST ultrasound (free fluid in splenorenal recess) or contrast Abdominal CT.",
+    },
+    redFlags: {
+      fa: "ناپایداری همودینامیک با FAST مثبت ← اسپلنکتومی اورژانسی.",
+      en: "Hemodynamic instability with positive FAST → emergent laparotomy/splenectomy.",
+    },
+    pathologyVisual: { kind: "hemorrhage", severity: 0.88 },
+    aliases: ["طحال", "پارگی طحال", "اسپلنومگالی", "kehr", "spleen", "splenic rupture"],
+    source: "ATLS 10th Ed / Schwartz's Principles of Surgery 11th Ed, Ch 34",
+    sites: [
+      {
+        fa: "طحال",
+        en: "Spleen",
+        male: ["spleen"],
+        female: [],
+      },
+    ],
+  },
+  {
+    id: "glaucoma",
+    category: "nervous",
+    name: { fa: "گلوکوم (آب سیاه و افزایش فشار چشم)", en: "Glaucoma (Angle-Closure / Open-Angle)" },
+    summary: {
+      fa: "نوروپاتی پیش‌رونده عصب بینایی در اثر اختلال تخلیه مایع زلالیه و افزایش فشار داخل چشمی (IOP > ۲۱ mmHg).",
+      en: "Progressive optic neuropathy caused by impaired aqueous humor outflow and elevated intraocular pressure.",
+    },
+    effect: {
+      fa: "ادم قرنیه، تخریب آکسون‌های شبکیه و کاهش پیش‌رونده میدان دید محیطی (دید تونلی) تا نابینایی.",
+      en: "Corneal edema, retinal ganglion cell loss, progressive peripheral visual field loss, and irreversible blindness.",
+    },
+    symptoms: {
+      fa: ["در نوع حاد زاویه‌بسته: درد شدید چشم و سردرد", "دیدن هاله اطراف نور", "قرمزی چشم و مردمک نیمه‌گشاد ثابت", "تهوع"],
+      en: ["Acute angle-closure: severe eye pain & headache", "Halos around lights", "Fixed mid-dilated pupil", "Nausea"],
+    },
+    regionalEffects: {
+      fa: "افزایش فشار در اتاق قدامی چشم ← ادم قرنیه + فشردگی سر عصب بینایی و شریان مرکزی شبکیه.",
+      en: "Anterior chamber pressure rise → corneal edema & compression of retinal vessels / optic disc.",
+    },
+    diagnosticCriteria: {
+      fa: "تونومتری (IOP > ۲۱ mmHg، در حمله حاد اغلب > ۴۰)، گونیوسکوپی و فوندوسکوپی (Cup-to-Disc Ratio > ۰.۶).",
+      en: "Tonometry (IOP >21 mmHg), gonioscopy, and fundoscopy (increased cup-to-disc ratio).",
+    },
+    redFlags: {
+      fa: "گلوکوم حاد زاویه‌بسته: اورژانس چشم‌پزشکی — استازولامید IV + پیلوکارپین + ایریدوتومی لیزری.",
+      en: "Acute angle-closure: ocular emergency — IV acetazolamide + pilocarpine + laser iridotomy.",
+    },
+    pathologyVisual: { kind: "hypertrophy", severity: 0.85 },
+    aliases: ["گلوکوم", "آب سیاه", "فشار چشم", "glaucoma", "iop"],
+    source: "Harrison's 21st Ed, Ch 28 / Yanoff & Duker Ophthalmology",
+    sites: [
+      {
+        fa: "اتاق قدامی، قرنیه و شریان شبکیه",
+        en: "Anterior chamber, cornea & retinal artery",
+        male: ["anterior_chamber_of_eyeball_l", "anterior_chamber_of_eyeball_r", "cornea_l", "cornea_r", "central_retinal_artery_l"],
+        female: [],
+      },
+    ],
+  },
+  {
+    id: "cataract",
+    category: "nervous",
+    name: { fa: "آب مروارید (کاتاراکت)", en: "Cataract (Lens Opacification)" },
+    summary: {
+      fa: "کدرشدن تدریجی عدسی شفاف چشم به دلیل تجمع پروتئین‌های دناتوره و استرس اکسیداتیو (مرتبط با سن، دیابت یا استروئید).",
+      en: "Progressive opacification of the crystalline lens due to protein aggregation and oxidative damage.",
+    },
+    effect: {
+      fa: "پراکندگی نور پیش از رسیدن به شبکیه، کاهش حدت بینایی بدون درد و افت تمایز رنگ‌ها.",
+      en: "Light scattering prior to retinal focus, causing painless progressive visual blurring and glare.",
+    },
+    symptoms: {
+      fa: ["تاری تدریجی و بدون درد دید", "خیره‌شدن چشم در نور شب (Glare)", "کاهش شفافیت رنگ‌ها"],
+      en: ["Painless progressive blurred vision", "Nighttime glare/halos", "Faded color perception"],
+    },
+    regionalEffects: {
+      fa: "کدورت موضعی در عدسی چشم (Lens) با حفظ عملکرد طبیعی قرنیه و عصب بینایی.",
+      en: "Localized crystalline lens opacification with preserved optic nerve function.",
+    },
+    diagnosticCriteria: {
+      fa: "کاهش رفلکس قرمز (Red Reflex) در افتالموسکوپی و مشاهده کدورت عدسی در اسلیت‌لمپ.",
+      en: "Diminished red reflex on ophthalmoscopy and lens opacity on slit-lamp exam.",
+    },
+    pathologyVisual: { kind: "fibrosis", severity: 0.65 },
+    aliases: ["آب مروارید", "کاتاراکت", "عدسی چشم", "cataract", "lens"],
+    source: "Harrison's 21st Ed, Ch 28",
+    sites: [
+      {
+        fa: "عدسی چشم",
+        en: "Crystalline lens",
+        male: ["lens_l", "lens_r"],
+        female: [],
+      },
+    ],
+  },
 ];
 
+const CATEGORY_DEFAULT_PATHOLOGY: Record<Disease["category"], PathologyVisualKind> = {
+  cardiovascular: "ischemia",
+  respiratory: "inflammation",
+  digestive: "inflammation",
+  renal: "stone",
+  nervous: "demyelination",
+  endocrine: "hypertrophy",
+  skeletal: "fibrosis",
+  reproductive: "hypertrophy",
+};
+
 /**
- * Searches the disease catalog by normalized text match across name, summary, aliases, and sites.
+ * Resolves the 3D pathology visual effect and optional cardiac rhythm for any Disease entry.
+ */
+export function getDiseasePathologySpec(d: Disease): {
+  kind: PathologyVisualKind;
+  severity: number;
+  rhythmId?: HeartRhythmId;
+} {
+  if (d.pathologyVisual) return d.pathologyVisual;
+  return {
+    kind: CATEGORY_DEFAULT_PATHOLOGY[d.category],
+    severity: 0.78,
+  };
+}
+
+/**
+ * Searches the disease catalog by normalized text match across name, summary, symptoms, signs, aliases, and sites.
  */
 export function searchDiseases(query: string): Disease[] {
   const needle = normalizeMedicalSearchTerm(query);
@@ -782,6 +1579,14 @@ export function searchDiseases(query: string): Disease[] {
       d.summary.en,
       d.effect.fa,
       d.effect.en,
+      d.clinicalSigns?.fa ?? "",
+      d.clinicalSigns?.en ?? "",
+      d.regionalEffects?.fa ?? "",
+      d.regionalEffects?.en ?? "",
+      d.diagnosticCriteria?.fa ?? "",
+      d.diagnosticCriteria?.en ?? "",
+      ...(d.symptoms?.fa ?? []),
+      ...(d.symptoms?.en ?? []),
       ...(d.aliases || []),
       ...d.sites.flatMap((s) => [s.fa, s.en]),
     ];
