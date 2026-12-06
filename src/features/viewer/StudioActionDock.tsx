@@ -248,11 +248,11 @@ export function StudioActionDock() {
   return (
     <nav
       aria-label={fa ? "داک ابزار استودیو هومان" : "HOOMAAN Studio Dock"}
-      className="pointer-events-none absolute bottom-4 inset-x-0 z-30 flex justify-center px-4"
+      className="pointer-events-none absolute bottom-2 inset-x-0 z-30 flex justify-center px-2 sm:bottom-4 sm:px-4"
     >
-      <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-teal-500/30 bg-slate-950/85 p-1.5 shadow-2xl backdrop-blur-2xl ring-1 ring-white/10 transition-all duration-300">
+      <div className="pointer-events-auto flex max-w-[calc(100vw-1rem)] flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-teal-500/30 bg-slate-950/85 p-1.5 shadow-2xl backdrop-blur-2xl ring-1 ring-white/10 transition-all duration-300 sm:flex-nowrap sm:rounded-full">
         {/* Tab switchers */}
-        <div className="flex items-center gap-0.5 rounded-full bg-slate-900/80 p-0.5 border border-slate-800">
+        <div className="flex flex-wrap items-center justify-center gap-0.5 rounded-xl bg-slate-900/80 p-0.5 border border-slate-800 sm:flex-nowrap sm:rounded-full">
           <TabButton
             active={activeTab === "views" && !minimized}
             onClick={handleViewsClick}
@@ -297,11 +297,11 @@ export function StudioActionDock() {
           )}
         </div>
 
-        <span aria-hidden className="h-4 w-px bg-slate-700/60" />
+        <span aria-hidden className="hidden h-4 w-px bg-slate-700/60 sm:inline-block" />
 
         {/* Content based on active tab */}
         {!minimized && (
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center justify-center gap-1 sm:flex-nowrap">
             {activeTab === "views" && (
               <>
                 <ActionButton

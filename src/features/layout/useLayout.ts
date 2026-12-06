@@ -29,10 +29,19 @@ export type WidthUpdate = number | ((current: number) => number);
 const evaluateWidthUpdate = (update: WidthUpdate, current: number) =>
   typeof update === "function" ? update(current) : update;
 
+function isCompactScreen(): boolean {
+  return typeof window !== "undefined" && window.innerWidth < 1024;
+}
+
 function retrieveSavedLayout(): LayoutState {
+  const compact = isCompactScreen();
   try {
     const rawData = readLocal(PERSISTENCE_STORAGE_KEY);
-    if (!rawData) return DEFAULT_WORKSPACE_LAYOUT;
+    if (!rawData) {
+      return compact
+        ? { ...DEFAULT_WORKSPACE_LAYOUT, treeCollapsed: true, chatCollapsed: true }
+        : DEFAULT_WORKSPACE_LAYOUT;
+    }
 
     const parsedJson = JSON.parse(rawData) as Partial<LayoutState>;
     return {
@@ -46,11 +55,13 @@ function retrieveSavedLayout(): LayoutState {
         CHAT_LIMITS.min,
         CHAT_LIMITS.max,
       ),
-      treeCollapsed: Boolean(parsedJson.treeCollapsed),
-      chatCollapsed: Boolean(parsedJson.chatCollapsed),
+      treeCollapsed: compact ? true : Boolean(parsedJson.treeCollapsed),
+      chatCollapsed: compact ? true : Boolean(parsedJson.chatCollapsed),
     };
   } catch {
-    return DEFAULT_WORKSPACE_LAYOUT;
+    return compact
+      ? { ...DEFAULT_WORKSPACE_LAYOUT, treeCollapsed: true, chatCollapsed: true }
+      : DEFAULT_WORKSPACE_LAYOUT;
   }
 }
 
@@ -63,10 +74,26 @@ export function useLayout() {
 
   useEffect(() => {
     const handleEnsureOpen = () => {
-      setLayoutState((prev) => (prev.treeCollapsed ? { ...prev, treeCollapsed: false } : prev));
+      setLayoutState((prev) => ({
+        ...prev,
+        treeCollapsed: false,
+        chatCollapsed: isCompactScreen() ? true : prev.chatCollapsed,
+      }));
+    };
+    const handleCloseTree = () => {
+      setLayoutState((prev) => (prev.treeCollapsed ? prev : { ...prev, treeCollapsed: true }));
+    };
+    const handleCloseChat = () => {
+      setLayoutState((prev) => (prev.chatCollapsed ? prev : { ...prev, chatCollapsed: true }));
     };
     window.addEventListener("hoomaan:ensure-tree-open", handleEnsureOpen);
-    return () => window.removeEventListener("hoomaan:ensure-tree-open", handleEnsureOpen);
+    window.addEventListener("hoomaan:close-tree", handleCloseTree);
+    window.addEventListener("hoomaan:close-chat", handleCloseChat);
+    return () => {
+      window.removeEventListener("hoomaan:ensure-tree-open", handleEnsureOpen);
+      window.removeEventListener("hoomaan:close-tree", handleCloseTree);
+      window.removeEventListener("hoomaan:close-chat", handleCloseChat);
+    };
   }, []);
 
   useEffect(() => {
@@ -105,12 +132,28 @@ export function useLayout() {
   }, []);
 
   const toggleTreePane = useCallback(
-    () => setLayoutState((prev) => ({ ...prev, treeCollapsed: !prev.treeCollapsed })),
+    () =>
+      setLayoutState((prev) => {
+        const nextTreeCollapsed = !prev.treeCollapsed;
+        return {
+          ...prev,
+          treeCollapsed: nextTreeCollapsed,
+          chatCollapsed: !nextTreeCollapsed && isCompactScreen() ? true : prev.chatCollapsed,
+        };
+      }),
     [],
   );
 
   const toggleChatPane = useCallback(
-    () => setLayoutState((prev) => ({ ...prev, chatCollapsed: !prev.chatCollapsed })),
+    () =>
+      setLayoutState((prev) => {
+        const nextChatCollapsed = !prev.chatCollapsed;
+        return {
+          ...prev,
+          chatCollapsed: nextChatCollapsed,
+          treeCollapsed: !nextChatCollapsed && isCompactScreen() ? true : prev.treeCollapsed,
+        };
+      }),
     [],
   );
 

@@ -15,12 +15,12 @@ vi.mock("@/features/diseases/DiseasePanel", () => ({ DiseasePanel: () => null })
 vi.mock("./StorageNotice", () => ({ StorageNotice: () => null }));
 
 afterEach(cleanup);
-it("keeps education in its own tab and hides the atlas profile during a quiz", () => {
+it("keeps education in its own tab and hides the atlas profile during a quiz", async () => {
   useInterfaceLanguage.setState({ language: "fa" });
   render(<LeftPanel />);
   fireEvent.click(screen.getByRole("button", { name: "آموزش" }));
-  expect(screen.getByText("heart lesson").closest(".hidden")).toBeNull();
-  expect(screen.getByText("education profile").closest(".hidden")).toBeNull();
+  expect((await screen.findByText("heart lesson")).closest(".hidden")).toBeNull();
+  expect((await screen.findByText("education profile")).closest(".hidden")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "begin quiz" }));
   expect(screen.queryByText("education profile")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "اطلس" }));

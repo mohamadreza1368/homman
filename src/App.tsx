@@ -3,7 +3,6 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { LoginScreen } from "@/features/auth/LoginScreen";
 import { ChatPanel } from "@/features/chat/ChatPanel";
-import { GuideOverlay } from "@/features/help/GuideOverlay";
 import { useFirstRun } from "@/features/help/useFirstRun";
 import { IdleScreen } from "@/features/idle/IdleScreen";
 import { useIdleScreen } from "@/features/idle/useIdleScreen";
@@ -15,7 +14,6 @@ import { CHAT_LIMITS, TREE_LIMITS, useLayout } from "@/features/layout/useLayout
 import { ConfirmDialog } from "@/features/common/ConfirmDialog";
 import { PrintSheet } from "@/features/study/PrintSheet";
 import { AnatomyViewer } from "@/features/viewer/AnatomyViewer";
-import { MicroAnatomy3DModal } from "@/features/anatomy/MicroAnatomy3DModal";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { useChatStore } from "@/stores/chatStore";
 import { checkStorage, confirmStoragePersists } from "@/lib/localStore";
@@ -26,6 +24,14 @@ import { useSessionAuth } from "@/stores/sessionAuth";
 import { useSceneStore } from "@/stores/sceneStore";
 
 const LazyMemoryLab = lazy(() => import("@/features/memory/MemoryLab"));
+const LazyGuideOverlay = lazy(() =>
+  import("@/features/help/GuideOverlay").then((m) => ({ default: m.GuideOverlay })),
+);
+const LazyMicroAnatomy3DModal = lazy(() =>
+  import("@/features/anatomy/MicroAnatomy3DModal").then((m) => ({
+    default: m.MicroAnatomy3DModal,
+  })),
+);
 
 /**
  * Root application workspace shell unifying 3D anatomy viewer, clinical assistant,
@@ -36,6 +42,20 @@ export default function App() {
   const { firstRun, markSeen } = useFirstRun();
   const [isGuideOpen, setIsGuideOpen] = useState(firstRun);
   const [isMemoryLabOpen, setIsMemoryLabOpen] = useState(false);
+  const [isCompactViewport, setIsCompactViewport] = useState(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(max-width: 1023px)").matches
+      : false,
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mql = window.matchMedia("(max-width: 1023px)");
+    const onChange = (e: MediaQueryListEvent) => setIsCompactViewport(e.matches);
+    setIsCompactViewport(mql.matches);
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
+  }, []);
   const microAnatomyScene = useNavigationStore((s) => s.microAnatomyScene);
   const setMicroAnatomyScene = useNavigationStore((s) => s.setMicroAnatomyScene);
 
@@ -70,8 +90,16 @@ export default function App() {
     markSeen();
   };
 
+  const hasOpenMobileDrawer =
+    isCompactViewport && (!layout.treeCollapsed || !layout.chatCollapsed);
+
+  const closeMobileDrawers = () => {
+    window.dispatchEvent(new CustomEvent("hoomaan:close-tree"));
+    window.dispatchEvent(new CustomEvent("hoomaan:close-chat"));
+  };
+
   return (
-    <div dir="ltr" className="flex h-full w-full overflow-hidden bg-slate-950 text-slate-200">
+    <div dir="ltr" className="flex h-[100dvh] w-full overflow-hidden bg-slate-950 text-slate-200">
       {splashState.visible && <SplashScreen leaving={splashState.leaving} />}
       {!splashState.visible && !isAuthenticated && <LoginScreen />}
       {screensaver.showing && <IdleScreen onDismiss={screensaver.dismiss} />}
@@ -85,9 +113,19 @@ export default function App() {
       <PrintSheet />
       <ConfirmDialog />
       {microAnatomyScene && (
-        <MicroAnatomy3DModal
-          initialScene={microAnatomyScene}
-          onClose={() => setMicroAnatomyScene(null)}
+        <Suspense fallback={null}>
+          <LazyMicroAnatomy3DModal
+            initialScene={microAnatomyScene}
+            onClose={() => setMicroAnatomyScene(null)}
+          />
+        </Suspense>
+      )}
+
+      {hasOpenMobileDrawer && (
+        <div
+          aria-hidden="true"
+          onClick={closeMobileDrawers}
+          className="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm lg:hidden"
         />
       )}
 
@@ -95,13 +133,17 @@ export default function App() {
       <aside
         hidden={layout.treeCollapsed}
         inert={layout.treeCollapsed}
-        className="relative z-10 my-2 ms-2 flex min-h-0 shrink-0 flex-col overflow-hidden rounded-2xl border border-slate-700/60 bg-slate-950/85 shadow-2xl backdrop-blur-2xl ring-1 ring-white/5"
-        style={{ width: layout.treeWidth }}
+        className={
+          isCompactViewport
+            ? "fixed inset-y-2 start-2 z-50 flex min-h-0 w-[min(88vw,360px)] flex-col overflow-hidden rounded-2xl border border-slate-700/60 bg-slate-950/95 shadow-2xl backdrop-blur-2xl ring-1 ring-white/10"
+            : "relative z-10 my-2 ms-2 flex min-h-0 shrink-0 flex-col overflow-hidden rounded-2xl border border-slate-700/60 bg-slate-950/85 shadow-2xl backdrop-blur-2xl ring-1 ring-white/5"
+        }
+        style={isCompactViewport ? undefined : { width: layout.treeWidth }}
       >
         <LeftPanel />
       </aside>
 
-      {!layout.treeCollapsed && (
+      {!isCompactViewport && !layout.treeCollapsed && (
         <ResizeHandle
           width={layout.treeWidth}
           onResize={setTreeWidth}
@@ -128,11 +170,15 @@ export default function App() {
           onSignOut={triggerSignOut}
         />
 
-        {isGuideOpen && isAuthenticated && <GuideOverlay onClose={handleGuideClose} />}
+        {isGuideOpen && isAuthenticated && (
+          <Suspense fallback={null}>
+            <LazyGuideOverlay onClose={handleGuideClose} />
+          </Suspense>
+        )}
       </main>
 
       {/* Right Assistant & Clinical Dialogue Surface */}
-      {!layout.chatCollapsed && (
+      {!isCompactViewport && !layout.chatCollapsed && (
         <ResizeHandle
           width={layout.chatWidth}
           onResize={setChatWidth}
@@ -147,8 +193,12 @@ export default function App() {
       <aside
         hidden={layout.chatCollapsed}
         inert={layout.chatCollapsed}
-        className="relative z-10 my-2 me-2 flex min-h-0 shrink-0 flex-col overflow-hidden rounded-2xl border border-slate-700/60 bg-slate-950/85 shadow-2xl backdrop-blur-2xl ring-1 ring-white/5"
-        style={{ width: layout.chatWidth }}
+        className={
+          isCompactViewport
+            ? "fixed inset-y-2 end-2 z-50 flex min-h-0 w-[min(92vw,400px)] flex-col overflow-hidden rounded-2xl border border-slate-700/60 bg-slate-950/95 shadow-2xl backdrop-blur-2xl ring-1 ring-white/10"
+            : "relative z-10 my-2 me-2 flex min-h-0 shrink-0 flex-col overflow-hidden rounded-2xl border border-slate-700/60 bg-slate-950/85 shadow-2xl backdrop-blur-2xl ring-1 ring-white/5"
+        }
+        style={isCompactViewport ? undefined : { width: layout.chatWidth }}
       >
         <ChatPanel />
       </aside>
@@ -181,8 +231,8 @@ function TopNavigationHeader({
   const updateLocale = useInterfaceLanguage((s) => s.setLanguage);
 
   return (
-    <header className="absolute inset-x-0 top-0 z-30 flex items-center justify-between border-b border-teal-500/20 bg-slate-950/80 px-4 py-2 shadow-xl backdrop-blur-2xl ring-1 ring-white/5">
-      <div className="flex items-center gap-2">
+    <header className="absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-1.5 border-b border-teal-500/20 bg-slate-950/80 px-2 py-1.5 shadow-xl backdrop-blur-2xl ring-1 ring-white/5 sm:px-4 sm:py-2">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
         <SidebarToggleWidget
           active={!isTreeCollapsed}
           onClick={onToggleTree}
@@ -210,13 +260,13 @@ function TopNavigationHeader({
         </div>
       </div>
 
-      <p className="mx-2 flex-1 truncate text-center text-[10.5px] text-slate-400">
+      <p className="mx-2 hidden flex-1 truncate text-center text-[10.5px] text-slate-400 md:block">
         {isPersianLocale
           ? "صرفاً برای آموزش؛ ابزار پزشکی یا وسیلهٔ تشخیص و درمان نیست."
           : "Educational use only — not a medical device, and not for diagnosis or treatment."}
       </p>
 
-      <div className="flex items-center gap-1.5">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
         <div
           className="flex items-center gap-0.5 rounded-full border border-slate-800 bg-slate-900/80 p-0.5 text-[10px]"
           aria-label={isPersianLocale ? "تغییر زبان" : "Change interface language"}

@@ -33,6 +33,9 @@ export interface Disease {
     severity: number;
     rhythmId?: HeartRhythmId;
   };
+  linkedSurgicalSpaceId?: string;
+  linkedMicroAnatomy?: "nephron" | "hepatic_lobule" | "alveolus" | "dental";
+  linkedCardiacOverlay?: boolean;
   aliases: string[];
   source: string;
   sites: {
@@ -80,6 +83,7 @@ export const diseases: Disease[] = [
       en: "Hypotension, acute pulmonary edema, VT/VF — immediate PCI (<90 min) required.",
     },
     pathologyVisual: { kind: "ischemia", severity: 0.92, rhythmId: "ventricular_tachycardia" },
+    linkedCardiacOverlay: true,
     aliases: ["سکته قلبی", "حمله قلبی", "میوکارد", "کرونر", "infarction", "heart attack", "mi", "coronary"],
     source: "Robbins & Cotran 10th Ed, Ch 12 (The Heart) / Harrison's 21st Ed, Ch 269",
     sites: [
@@ -115,6 +119,20 @@ export const diseases: Disease[] = [
       fa: "ایسکمی مزمن بافت قلب، آنژین صدری پایدار و ناپایدار و مستعدسازی قلب برای حوادث ترومبوتیک حاد.",
       en: "Chronic myocardial ischemia, stable and unstable angina, and high predisposition to acute thrombosis.",
     },
+    symptoms: {
+      fa: ["درد فشاری قفسه سینه حین فعالیت (آنژین پایدار)", "تنگی نفس فعالیتی", "تسکین درد با استراحت یا نیتروگلیسیرین زیرزبانی"],
+      en: ["Exertional substernal chest pressure (stable angina)", "Exertional dyspnea", "Relief within minutes by rest or sublingual nitroglycerin"],
+    },
+    regionalEffects: {
+      fa: "تنگی شریان‌های کرونر چپ/راست و آئورت صعودی ← ایسکمی ساب‌اندوکارد در افزایش نیاز اکسیژن میوکارد.",
+      en: "Coronary luminal stenosis → demand-induced subendocardial ischemia.",
+    },
+    diagnosticCriteria: {
+      fa: "تست ورزش / اسکن پرفیوژن میوکارد + آنژیوگرافی کرونری (تنگی ≥۷۰٪ شریان اصلی یا ≥۵۰٪ تنه اصلی چپ).",
+      en: "Stress test / Myocardial perfusion imaging + Coronary angiography (≥70% stenosis or ≥50% LMCA).",
+    },
+    pathologyVisual: { kind: "stenosis", severity: 0.78 },
+    linkedCardiacOverlay: true,
     aliases: ["تصلب شرایین", "گرفتگی رگ", "آتروم", "پلاک کرونری", "atheroma", "cad", "atherosclerosis"],
     source: "Harrison's Principles of Internal Medicine 21st Ed, Ch 267",
     sites: [
@@ -144,6 +162,23 @@ export const diseases: Disease[] = [
       fa: "خطر فاجعه‌بار پارگی حاد جدار، خونریزی وسیع داخلی، ترومبوآمبولی شریانی و مرگ ناگهانی.",
       en: "Catastrophic risk of rupture, massive internal exsanguination, distal thromboembolism, and sudden death.",
     },
+    symptoms: {
+      fa: ["اغلب بدون علامت تا زمان پارگی", "احساس توده ضربان‌دار در شکم", "درد مبهم شکم یا کمر"],
+      en: ["Often asymptomatic until rupture", "Pulsatile abdominal mass", "Deep abdominal or flank/back ache"],
+    },
+    regionalEffects: {
+      fa: "اتساع جدار آئورت شکمی زیرشاخه کلیوی یا آئورت توراسیک ← فشار بر مهره‌ها و عروق مجاور.",
+      en: "Infrarenal/thoracic wall dilation → compression of adjacent vertebrae/vessels & mural thrombus.",
+    },
+    diagnosticCriteria: {
+      fa: "سونوگرافی شکم (قطر آئورت ≥۳.۰ cm) + CT آنژیوگرافی؛ جراحی در قطر ≥۵.۵ cm یا رشد >۰.۵ cm در ۶ ماه.",
+      en: "Abdominal US (diameter ≥3.0 cm) + CTA; repair indicated at ≥5.5 cm or >0.5 cm/6mo growth.",
+    },
+    redFlags: {
+      fa: "سه‌گانه پارگی AAA: درد شدید شکم/کمر + افت فشار خون + توده ضربان‌دار ← اتاق عمل فوری.",
+      en: "Ruptured AAA triad: severe abdominal/back pain + hypotension + pulsatile mass → emergent OR.",
+    },
+    pathologyVisual: { kind: "hemorrhage", severity: 0.85 },
     aliases: ["آنوریسم", "پارگی آئورت", "اتساع آئورت", "aorta", "aneurysm", "aaa"],
     source: "Cecil Textbook of Medicine 27th Ed, Ch 64",
     sites: [
@@ -173,6 +208,20 @@ export const diseases: Disease[] = [
       fa: "افزایش فشار و اتساع دهلیز چپ، احتقان و ادم ریوی، و فیبریلاسیون دهلیزی مقاوم.",
       en: "Elevated left atrial pressure and dilation, pulmonary congestion/edema, and secondary atrial fibrillation.",
     },
+    symptoms: {
+      fa: ["تنگی نفس فعالیتی و ارتوپنه", "تپش قلب", "خلط خونی (هموپتزی) و گرفتگی صدا (نشانگان اورتنر)"],
+      en: ["Exertional dyspnea & orthopnea", "Palpitations", "Hemoptysis & hoarseness (Ortner syndrome)"],
+    },
+    regionalEffects: {
+      fa: "تنگی لت‌های میترال ← اتساع پیش‌رونده دهلیز چپ ← فشار بر مری و عصب راجعه حنجره + احتقان ریه.",
+      en: "Mitral orifice narrowing → LA enlargement → pulmonary venous hypertension & atrial remodeling.",
+    },
+    diagnosticCriteria: {
+      fa: "اکوکاردیوگرافی داپلر (مساحت دریچه < ۱.۵ cm²) + Opening Snap و رامبل دیاستولیک در قله قلب.",
+      en: "Doppler Echo (MVA <1.5 cm²) + Opening snap followed by mid-diastolic rumble at apex.",
+    },
+    pathologyVisual: { kind: "stenosis", severity: 0.8, rhythmId: "mitral_stenosis" },
+    linkedCardiacOverlay: true,
     aliases: ["دریچه میترال", "پرولاپس میترال", "تنگی میترال", "روماتیسم قلبی", "mitral", "mvp"],
     source: "Robbins & Cotran 10th Ed, Ch 12",
     sites: [
@@ -202,6 +251,24 @@ export const diseases: Disease[] = [
       fa: "فقدان سیستول موثر دهلیزی (از دست رفتن Atrial Kick)، رکود خون در گوشک دهلیز و خطر بالای تشکیل ترومبوس و سکته مغزی آمبولیک.",
       en: "Loss of effective atrial contraction (atrial kick), blood stasis in left atrial appendage, and high stroke risk.",
     },
+    symptoms: {
+      fa: ["تپش قلب نامنظم (لرزش در قفسه سینه)", "خستگی و سرگیجه", "تنگی نفس"],
+      en: ["Irregular palpitations ('fluttering')", "Fatigue & lightheadedness", "Dyspnea"],
+    },
+    regionalEffects: {
+      fa: "لرزش آشفته دهلیز راست و چپ ← تشکیل لخته در گوشک دهلیز چپ ← خطر آمبولی به شریان‌های مغزی.",
+      en: "Chaotic atrial activation → LAA thrombus formation → cardioembolic stroke risk.",
+    },
+    diagnosticCriteria: {
+      fa: "ECG: ریتم کاملاً نامنظم (Irregularly Irregular)، نبود موج P واضح و فواصل R-R متغیر.",
+      en: "ECG: Irregularly irregular R-R intervals with absent distinct P waves (fibrillatory baseline).",
+    },
+    redFlags: {
+      fa: "AF با ناپایداری همودینامیک (افت فشار، درد قفسه سینه یا ادم ریه) ← کاردیوورژن الکتریکی سنکرون فوری.",
+      en: "Unstable AF (hypotension, ischemia, acute HF) → immediate synchronized DC cardioversion.",
+    },
+    pathologyVisual: { kind: "ischemia", severity: 0.78, rhythmId: "atrial_fibrillation" },
+    linkedCardiacOverlay: true,
     aliases: ["آریتمی", "تپش قلب", "فیبریلاسیون", "ای اف", "afib", "arrhythmia"],
     source: "Basic Arrhythmias 8th Ed (2025) / Harrison's Ch 245",
     sites: [
@@ -229,6 +296,24 @@ export const diseases: Disease[] = [
       fa: "کاهش شدید سطح تبادل اکسیژن و دی‌اکسید کربن، هیپوکسمی، تب، سرفه خلط‌دار و درد پلورتیک قفسه سینه.",
       en: "Impaired alveolar gas exchange, severe hypoxemia, productive cough, fever, and pleuritic chest pain.",
     },
+    symptoms: {
+      fa: ["تب و لرز ناگهانی", "سرفه با خلط چرکی یا زنگاری", "تنگی نفس و درد پلورتیک قفسه سینه"],
+      en: ["Sudden fever & rigors", "Productive purulent/rusty sputum", "Dyspnea & pleuritic chest pain"],
+    },
+    regionalEffects: {
+      fa: "تجمع اگزودای التهابی در آلوئول‌های لوب ریه ← افزایش فریمیتوس لمسی، ماتیته در دق و کراکل در سمع.",
+      en: "Lobar alveolar consolidation → increased tactile fremitus, dullness to percussion & bronchial breath sounds.",
+    },
+    diagnosticCriteria: {
+      fa: "ارتشاح جدید ریه در CXR + علائم بالینی عفونت؛ ارزیابی شدت با امتیاز CURB-65.",
+      en: "New infiltrate on Chest X-ray + acute respiratory signs; severity stratified by CURB-65.",
+    },
+    redFlags: {
+      fa: "امتیاز CURB-65 ≥۳، هیپوکسمی شدید (SpO2 <۹۰٪) یا افت فشار خون ← بستری ICU.",
+      en: "CURB-65 ≥3, SpO2 <90%, or septic shock → ICU admission.",
+    },
+    pathologyVisual: { kind: "inflammation", severity: 0.85 },
+    linkedMicroAnatomy: "alveolus",
     aliases: ["سینه پهلو", "عفونت ریه", "پنومونی", "lung infection", "pneumonia"],
     source: "Robbins & Cotran 10th Ed, Ch 15 / Cecil Ch 85",
     sites: [
@@ -258,6 +343,20 @@ export const diseases: Disease[] = [
       fa: "به دام افتادن هوا در ریه‌ها (Air Trapping)، کاهش الاستیسیته برگشتی، تنگی نفس پیش‌رونده، قفسه سینه بشکه‌ای و هیپرکاپنی.",
       en: "Expiratory airflow limitation, dynamic hyperinflation (barrel chest), progressive exertional dyspnea, and hypercapnia.",
     },
+    symptoms: {
+      fa: ["تنگی نفس پیش‌رونده فعالیتی", "سرفه مزمن خلط‌دار (>۳ ماه در ۲ سال متوالی)", "تنفس با لب‌های غنچه‌شده"],
+      en: ["Progressive exertional dyspnea", "Chronic productive cough", "Pursed-lip breathing"],
+    },
+    regionalEffects: {
+      fa: "تخریب سپتوم آلوئولی و انسداد نایژه‌ها ← هیپرانفلاسیون ریه، مسطح‌شدن دیافراگم و قفسه سینه بشکه‌ای.",
+      en: "Alveolar wall destruction & small airway narrowing → hyperinflation, flattened diaphragm & barrel chest.",
+    },
+    diagnosticCriteria: {
+      fa: "اسپیرومتری پس از برونکودیلاتور: نسبت FEV1/FVC < ۰.۷۰ (طبقه‌بندی GOLD).",
+      en: "Post-bronchodilator spirometry: FEV1/FVC < 0.70 (GOLD staging).",
+    },
+    pathologyVisual: { kind: "fibrosis", severity: 0.78 },
+    linkedMicroAnatomy: "alveolus",
     aliases: ["آمفیزم", "انسداد ریه", "برونشیت مزمن", "سی او پی دی", "emphysema", "copd", "bronchitis"],
     source: "Harrison's 21st Ed, Ch 286 / Robbins Ch 15",
     sites: [
@@ -281,6 +380,24 @@ export const diseases: Disease[] = [
       fa: "حملات حاد خس‌خس سینه (Wheezing)، تنگی نفس، سرفه شبانه و تنگی منتشر و قابل برگشت راه‌های هوایی.",
       en: "Episodic wheezing, chest tightness, reversible airway obstruction, and excessive mucus plugging.",
     },
+    symptoms: {
+      fa: ["خس‌خس بازدمی سینه (Wheezing)", "سرفه خشک (به‌ویژه شبانه و با ورزش)", "احساس تنگی در قفسه سینه"],
+      en: ["Expiratory wheezing", "Dry nocturnal/exercise cough", "Chest tightness & dyspnea"],
+    },
+    regionalEffects: {
+      fa: "انقباض عضلات صاف نای و برونش‌های اصلی + ادم مخاطی ← افزایش شدید مقاومت راه‌های هوایی.",
+      en: "Bronchospasm of trachea & main bronchi + mucosal edema → reversible expiratory airflow obstruction.",
+    },
+    diagnosticCriteria: {
+      fa: "اسپیرومتری: کاهش FEV1/FVC با برگشت‌پذیری قابل توجه پس از سالبوتامول (افزایش FEV1 ≥۱۲٪ و ۲۰۰ mL).",
+      en: "Spirometry: ≥12% and ≥200 mL increase in FEV1 post-bronchodilator (or positive methacholine challenge).",
+    },
+    redFlags: {
+      fa: "سینه خاموش (Silent Chest)، ناتوانی در ادای جملات، سیانوز یا تغییر هوشیاری ← آسم تهدیدکننده حیات.",
+      en: "Silent chest, inability to speak full sentences, cyanosis, or altered mental status → life-threatening asthma.",
+    },
+    pathologyVisual: { kind: "stenosis", severity: 0.72 },
+    linkedMicroAnatomy: "alveolus",
     aliases: ["آسم", "تنگی نفس", "اسپاسم نایژه", "asthma", "bronchospasm"],
     source: "Harrison's 21st Ed, Ch 287",
     sites: [
@@ -316,6 +433,19 @@ export const diseases: Disease[] = [
       fa: "کاهش حجم اتساع ریه (کمپرس ریه)، آتلکتازی فشاری، درد تیرکشنده پلورتیک هنگام تنفس و کاهش صداهای ریوی در سمع.",
       en: "Compressive atelectasis, reduced vital capacity, pleuritic chest friction rub, and dullness to percussion.",
     },
+    symptoms: {
+      fa: ["تنگی نفس پیش‌رونده", "درد تیز پلورتیک (با دم عمیق بدتر می‌شود)", "سرفه خشک"],
+      en: ["Progressive dyspnea", "Sharp pleuritic chest pain (worse on inspiration)", "Dry cough"],
+    },
+    regionalEffects: {
+      fa: "تجمع مایع در فضای پلور ← ماتیته سنگی در دق، کاهش فریمیتوس لمسی و محوشدن زاویه کوستوفرنیک.",
+      en: "Pleural space fluid accumulation → stony dullness to percussion, absent fremitus & blunted costophrenic angle.",
+    },
+    diagnosticCriteria: {
+      fa: "توراسنتز تشخیصی با معیارهای Light (نسبت پروتئین پلور/سرم >۰.۵ یا LDH >۰.۶ برای افتراق اگزودا از ترانسودا).",
+      en: "Diagnostic thoracentesis with Light's Criteria (pleural/serum protein >0.5 or LDH >0.6 for exudate).",
+    },
+    pathologyVisual: { kind: "effusion", severity: 0.8 },
     aliases: ["پلوریت", "افیوژن", "آب آوردن ریه", "پرده جنب", "pleura", "pleural effusion"],
     source: "Cecil Textbook of Medicine 27th Ed, Ch 89",
     sites: [
@@ -347,6 +477,23 @@ export const diseases: Disease[] = [
       fa: "درد دور ناف که به ناحیه ایلیاک راست (نقطه مک‌بورنی) منتقل می‌شود، تب و حساسیت بازگشتی (Rebound tenderness).",
       en: "Periumbilical pain migrating to the right lower quadrant (McBurney point), rebound tenderness, and anorexia.",
     },
+    symptoms: {
+      fa: ["درد مبهم دور ناف با مهاجرت به ربع تحتانی راست (RLQ)", "بی‌اشتهایی و تهوع", "تب خفیف"],
+      en: ["Periumbilical pain migrating to RLQ", "Anorexia & nausea", "Low-grade fever"],
+    },
+    regionalEffects: {
+      fa: "التهاب آپاندیس ورمی‌فرم و مزوآپاندیس ← تحریک صفاق جداری در نقطه مک‌بورنی (علامت Rovsing، Psoas و Obturator).",
+      en: "Vermiform appendix inflammation → parietal peritonitis at McBurney's point (Rovsing/Psoas signs).",
+    },
+    diagnosticCriteria: {
+      fa: "امتیاز Alvarado (≥۷ احتمال بالا) + CT شکم با کنتراست (قطر آپاندیس >۶ mm و التهاب چربی اطراف).",
+      en: "Alvarado Score (≥7 high probability) + Abdominal CT (appendiceal diameter >6 mm, periappendiceal fat stranding).",
+    },
+    redFlags: {
+      fa: "دفاع شکمی منتشر (Board-like rigidity) و تب بالا ← پرفوراسیون آپاندیس و پریتونیت عمومی.",
+      en: "Diffuse abdominal rigidity & high fever → appendiceal perforation and generalized peritonitis.",
+    },
+    pathologyVisual: { kind: "inflammation", severity: 0.88 },
     aliases: ["آپاندیس", "آپاندیسیت", "درد پهلو راست", "appendix", "appendicitis"],
     source: "Robbins & Cotran 10th Ed, Ch 17 / Harrison's Ch 330",
     sites: [
@@ -357,9 +504,9 @@ export const diseases: Disease[] = [
         female: ["vermiform_appendix"],
       },
       {
-        fa: "سکوم (روده کور)",
-        en: "Caecum",
-        male: ["caecum"],
+        fa: "کولون صعودی (ناحیه سکوم)",
+        en: "Ascending colon (cecal junction)",
+        male: ["ascending_colon"],
         female: ["caecum"],
       },
     ],
@@ -376,6 +523,24 @@ export const diseases: Disease[] = [
       fa: "افزایش فشار ورید پورت (Portal Hypertension)، آسیت شدید شکمی، واریس‌های مری و نارسایی کبد با زردی و آنسفالوپاتی.",
       en: "Portal hypertension, abdominal ascites, esophageal varices, hepatic encephalopathy, and jaundice.",
     },
+    symptoms: {
+      fa: ["خستگی و ضعف مزمن", "زردی پوست و صلبیه (ایکتر)", "اتساع شکم ناشی از آسیت", "کبودی آسان و ادم پا"],
+      en: ["Chronic fatigue", "Jaundice & scleral icterus", "Abdominal distension (ascites)", "Easy bruising & peripheral edema"],
+    },
+    regionalEffects: {
+      fa: "فیبروز منتشر لوبول‌های کبدی ← افزایش مقاومت پورت ← اسپلنومگالی، واریس مری و شانت پورتوسیستمیک.",
+      en: "Hepatic lobular fibrosis → portal hypertension → splenomegaly, esophageal varices & caput medusae.",
+    },
+    diagnosticCriteria: {
+      fa: "امتیاز Child-Pugh / MELD + الاستوگرافی کبد (FibroScan) و بیوپسی (فیبروز پُل‌زننده و ندول‌های بازسازی).",
+      en: "Child-Pugh / MELD score + Transient elastography (FibroScan) or biopsy (bridging fibrosis & regenerative nodules).",
+    },
+    redFlags: {
+      fa: "استفراغ خونی (واریس مری)، گیجی و آستریکس (آنسفالوپاتی) یا تب و درد شکم (پریتونیت باکتریال خودبه‌خودی SBP).",
+      en: "Hematemesis (variceal bleed), asterixis/confusion (HE), or fever/ascitic pain (SBP).",
+    },
+    pathologyVisual: { kind: "fibrosis", severity: 0.85 },
+    linkedMicroAnatomy: "hepatic_lobule",
     aliases: ["سیروز", "فیبروز کبد", "نارسایی کبد", "کبد چرب", "cirrhosis", "liver fibrosis"],
     source: "Harrison's 21st Ed, Ch 339 / Robbins Ch 18",
     sites: [
@@ -399,6 +564,20 @@ export const diseases: Disease[] = [
       fa: "کولیک صفراوی شدید، انسداد مجرای سیستیک، التهاب چرکی کیسه صفرا، زردی انسدادی و احتمال پانکراتیت صفراوی.",
       en: "Severe biliary colic, cystic duct blockage, chemical and bacterial cholecystitis, and obstructive jaundice.",
     },
+    symptoms: {
+      fa: ["درد حمله‌ای ربع فوقانی راست (RUQ) پس از غذای چرب", "انتشار به شانه و کتف راست", "تهوع و نفخ"],
+      en: ["Postprandial episodic RUQ pain after fatty meals", "Radiation to right shoulder/scapula", "Nausea"],
+    },
+    regionalEffects: {
+      fa: "انسداد موقت گردن کیسه صفرا و مجرای صفراوی در مثلث کالوت ← کولیک صفراوی.",
+      en: "Impaction at gallbladder neck / cystic duct within Calot's triangle → biliary colic.",
+    },
+    diagnosticCriteria: {
+      fa: "سونوگرافی شکم: کانون‌های اکوژن متحرک با سایه آکوستیک خلفی (Posterior Acoustic Shadowing).",
+      en: "RUQ Ultrasound: mobile echogenic foci with posterior acoustic shadowing.",
+    },
+    pathologyVisual: { kind: "stone", severity: 0.78 },
+    linkedSurgicalSpaceId: "calots_triangle",
     aliases: ["کیسه صفرا", "سنگ صفرا", "کله‌سیستیت", "یرقان", "gallbladder", "cholecystitis", "gallstones"],
     source: "Robbins & Cotran 10th Ed, Ch 18",
     sites: [
@@ -422,6 +601,23 @@ export const diseases: Disease[] = [
       fa: "نکروز چربی آنزیمی، خونریزی شدید داخل نسجی، درد شدید کمربندی اپی‌گاستر با انتشار به پشت و خطر سندروم پاسخ التهابی فراگیر (SIRS).",
       en: "Enzymatic fat necrosis, interstitial hemorrhage, severe belt-like epigastric pain radiating to back, and shock.",
     },
+    symptoms: {
+      fa: ["درد شدید و مداوم اپی‌گاستر با انتشار کمربندی به پشت", "بهبود نسبی با خم‌شدن به جلو", "تهوع و استفراغ شدید"],
+      en: ["Severe epigastric pain radiating to the back", "Partially relieved by leaning forward", "Persistent vomiting"],
+    },
+    regionalEffects: {
+      fa: "نشت آنزیم‌های لوزالمعده به فضای خلف صفاق ← خونریزی پری‌آمبیلیکال (Cullen) یا پهلو (Grey-Turner) و افیوژن پلور چپ.",
+      en: "Retroperitoneal enzyme autodigestion → Cullen's / Grey-Turner's ecchymosis & left pleural effusion.",
+    },
+    diagnosticCriteria: {
+      fa: "معیارهای آتلانتا (۲ از ۳): ۱) درد تیپیک اپی‌گاستر، ۲) آمیلاز/لیپاز سرم ≥۳ برابر نرمال، ۳) یافته‌های تصویربرداری CT/US.",
+      en: "Revised Atlanta Criteria (2 of 3): typical epigastric pain, lipase/amylase ≥3× ULN, characteristic CT/US findings.",
+    },
+    redFlags: {
+      fa: "نارسایی ارگان پایدار (>۴۸ ساعت)، هموکانسنتراسیون شدید یا نکروز عفونی پانکراس ← احیای مایعات تهاجمی و ICU.",
+      en: "Persistent organ failure (>48h), hemoconcentration, or infected necrosis → aggressive IV hydration & ICU.",
+    },
+    pathologyVisual: { kind: "inflammation", severity: 0.9 },
     aliases: ["پانکراتیت", "التهاب لوزالمعده", "لوزالمعده", "pancreas", "pancreatitis"],
     source: "Robbins & Cotran 10th Ed, Ch 19 / Cecil Ch 133",
     sites: [
@@ -445,6 +641,23 @@ export const diseases: Disease[] = [
       fa: "فرسایش عروق خونی جداری (خونریزی حاد گوارشی و ملنا)، سوءهاضمه، پرفوراسیون به حفره پریتونئال و درد سوزشی اپی‌گاستر.",
       en: "Vessel erosion causing severe upper GI bleeding, perforation into peritoneal cavity, and epigastric burning pain.",
     },
+    symptoms: {
+      fa: ["درد سوزشی اپی‌گاستر (زخم دوازدهه با غذا بهتر و زخم معده بدتر می‌شود)", "سیری زودرس و نفخ", "در خونریزی: مدفوع قیری (ملنا)"],
+      en: ["Burning epigastric pain (duodenal relieved by food; gastric worsened)", "Early satiety", "Melena or coffee-ground emesis"],
+    },
+    regionalEffects: {
+      fa: "نفوذ زخم خلفی دوازدهه ← فرسایش شریان گاسترودئودنال (خونریزی شدید) یا سوراخ‌شدن به حفره صفاقی.",
+      en: "Posterior duodenal ulcer erosion → gastroduodenal artery hemorrhage or free intraperitoneal perforation.",
+    },
+    diagnosticCriteria: {
+      fa: "آندوسکوپی فوقانی (EGD) همراه با بیوپسی معده برای رد بدخیمی و تست H. pylori (آنتی‌ژن مدفوع / تست تنفسی اوره).",
+      en: "Upper endoscopy (EGD) with biopsy + H. pylori testing (urea breath test / stool antigen).",
+    },
+    redFlags: {
+      fa: "درد ناگهانی خنجری شکم + هوای آزاد زیر دیافراگم ← پرفوراسیون زخم (لاپاراتومی اورژانسی).",
+      en: "Sudden board-like abdominal pain + subdiaphragmatic free air → perforated PUD (emergent surgery).",
+    },
+    pathologyVisual: { kind: "hemorrhage", severity: 0.78 },
     aliases: ["زخم معده", "زخم اثنی عشر", "گاستریت", "peptic ulcer", "stomach ulcer"],
     source: "Harrison's 21st Ed, Ch 325",
     sites: [
@@ -457,7 +670,7 @@ export const diseases: Disease[] = [
       {
         fa: "دوازدهه",
         en: "Duodenum",
-        male: [],
+        male: ["duodenum"],
         female: ["superior_part_of_duodenum", "descending_part_of_duodenum"],
       },
     ],
@@ -474,19 +687,36 @@ export const diseases: Disease[] = [
       fa: "اسهال خونی مزمن، فیستول، انسداد لومن روده به دلیل استریکچر، زخم‌های مخاطی و افزایش خطر آدنوکارسینوم روده بزرگ.",
       en: "Bloody diarrhea, intestinal fistulas, strictures causing bowel obstruction, and elevated risk of colorectal neoplasia.",
     },
+    symptoms: {
+      fa: ["اسهال مزمن (اغلب خونی در کولیت اولسراتیو)", "درد کرامپی شکم", "کاهش وزن و تب", "تظاهرات خارج روده‌ای (آرتریت، یووئیت)"],
+      en: ["Chronic diarrhea (bloody in UC)", "Cramping abdominal pain", "Weight loss & fever", "Extraintestinal signs (arthritis, uveitis)"],
+    },
+    regionalEffects: {
+      fa: "درگیری ناپیوسته تمام‌جدار (Skip lesions) در کرون یا درگیری پیوسته مخاطی کولون از رکتوم به سمت بالا در کولیت.",
+      en: "Transmural skip lesions (Crohn's) vs continuous mucosal inflammation ascending from rectum (UC).",
+    },
+    diagnosticCriteria: {
+      fa: "ایلئوکولونوسکوپی + بیوپسی (گرانولوم غیرکازئوز در کرون؛ آبسه‌های کریپت و مخاط شکننده در کولیت) + کالپروتکتین مدفوع.",
+      en: "Ileocolonoscopy + biopsy (noncaseating granulomas in Crohn's; crypt abscesses in UC) + fecal calprotectin.",
+    },
+    redFlags: {
+      fa: "اتساع سمی کولون (Toxic Megacolon: قطر کولون عرضی >۶ cm + تب و تاکی‌کاردی) ← خطر پارگی فوری.",
+      en: "Toxic megacolon (transverse colon >6 cm + systemic toxicity) → emergent surgical evaluation.",
+    },
+    pathologyVisual: { kind: "inflammation", severity: 0.8 },
     aliases: ["کرون", "کولیت", "التهاب روده", "آی بی دی", "ibd", "crohn", "colitis"],
     source: "Robbins & Cotran 10th Ed, Ch 17",
     sites: [
       {
         fa: "روده بزرگ (کولون)",
         en: "Colon & Rectum",
-        male: [],
+        male: ["ascending_colon", "descending_colon", "sigmoid_colon", "transverse_colon"],
         female: ["ascending_colon", "descending_colon", "sigmoid_colon", "transverse_colon", "rectum"],
       },
       {
-        fa: "روده باریک (ایلئوم)",
-        en: "Terminal ileum",
-        male: [],
+        fa: "روده باریک (ژژنوم)",
+        en: "Small intestine",
+        male: ["jejunum"],
         female: ["terminal_ileum", "ileum"],
       },
     ],
@@ -507,6 +737,24 @@ export const diseases: Disease[] = [
       fa: "انسداد حاد حالب، هیدرونفروز، آسیب حاد ایسکمیک گلومرولار و درد فوق‌العاده شدید کرامپی پهلو با انتشار به کشاله ران.",
       en: "Ureteral obstruction, acute hydronephrosis, increased intraluminal pressure, and excruciating flank colic radiating to groin.",
     },
+    symptoms: {
+      fa: ["درد شدید و موجی (کولیکی) پهلو با انتشار به کشاله ران و ناحیه تناسلی", "خون در ادرار (هماچوری)", "تهوع و بی‌قراری (بیمار نمی‌تواند ثابت دراز بکشد)"],
+      en: ["Severe colicky flank pain radiating to groin", "Gross or microscopic hematuria", "Nausea & writhing restlessness"],
+    },
+    regionalEffects: {
+      fa: "گیر افتادن سنگ در تنگی‌های آناتومیک حالب (UPJ، تقاطع عروق ایلیاک، UVJ) ← هیدرونفروز کلیه درگیر.",
+      en: "Impaction at ureteral constrictions (UPJ, iliac brim, UVJ) → acute hydronephrosis & referred T11–L2 pain.",
+    },
+    diagnosticCriteria: {
+      fa: "CT اسکن بدون کنتراست شکم و لگن (استاندارد طلایی، حساسیت >۹۵٪) + آزمایش ادرار (هماچوری).",
+      en: "Non-contrast CT Abdomen/Pelvis (gold standard) + Urinalysis showing hematuria.",
+    },
+    redFlags: {
+      fa: "سنگ انسدادی همراه با تب و لرز (پیلونفریت انسدادی / یوروسپسیس) ← نفروستومی یا استنت دبل-جی اورژانسی.",
+      en: "Obstructing stone + fever/chills (obstructive pyelonephritis) → emergent ureteral stent or nephrostomy.",
+    },
+    pathologyVisual: { kind: "stone", severity: 0.86 },
+    linkedMicroAnatomy: "nephron",
     aliases: ["سنگ کلیه", "درد پهلو", "کولیک کلیه", "نفرولیتیاز", "renal stones", "kidney stones", "calculi"],
     source: "Harrison's 21st Ed, Ch 319 / Cecil Ch 121",
     sites: [
@@ -525,7 +773,7 @@ export const diseases: Disease[] = [
       {
         fa: "حالب‌ها",
         en: "Ureters",
-        male: [],
+        male: ["ureter_l", "ureter_r"],
         female: ["ureter_l", "ureter_r"],
       },
       {
@@ -548,6 +796,24 @@ export const diseases: Disease[] = [
       fa: "احتباس سموم اورمیک، اسیدوز متابولیک، آنمی ناشی از کمبود اریتروپویتین، فشار خون بالا و نیاز به دیالیز یا پیوند کلیه.",
       en: "Uremic toxicity, fluid overload, severe metabolic acidosis, normocytic anemia, and end-stage renal disease.",
     },
+    symptoms: {
+      fa: ["خستگی و ضعف (آنمی)", "ادم اندام‌ها و پف اطراف چشم", "خارش پوست و بی‌اشتهایی (اورمی)", "شب‌ادراری یا کاهش حجم ادرار"],
+      en: ["Fatigue (anemia)", "Peripheral & periorbital edema", "Pruritus & uremic anorexia", "Nocturia or oliguria"],
+    },
+    regionalEffects: {
+      fa: "اسکلروز گلومرولی دوطرفه ← فعال‌سازی محور رنین-آنژیوتانسین (فشار خون مقاوم) و استئودیستروفی کلیوی.",
+      en: "Bilateral glomerulosclerosis → RAAS-driven hypertension, secondary hyperparathyroidism & volume overload.",
+    },
+    diagnosticCriteria: {
+      fa: "کاهش پایدار eGFR < ۶۰ mL/min/1.73m² یا آلبومینوری (ACR ≥۳۰ mg/g) به مدت بیش از ۳ ماه (KDIGO).",
+      en: "eGFR <60 mL/min/1.73m² or albuminuria (ACR ≥30 mg/g) persisting ≥3 months (KDIGO).",
+    },
+    redFlags: {
+      fa: "نشانه‌های دیالیز اورژانسی (AEIOU): اسیدوز مقاوم، هایپرکالمی (>۶.۵)، ادم ریه مقاوم، پریکاردیت یا آنسفالوپاتی اورمیک.",
+      en: "Emergent dialysis (AEIOU): refractory acidosis, hyperkalemia, fluid overload, uremic pericarditis/encephalopathy.",
+    },
+    pathologyVisual: { kind: "fibrosis", severity: 0.82 },
+    linkedMicroAnatomy: "nephron",
     aliases: ["نارسایی کلیه", "دیالیز", "اورمی", "کلیه", "ckd", "renal failure"],
     source: "Harrison's 21st Ed, Ch 312",
     sites: [
@@ -579,6 +845,23 @@ export const diseases: Disease[] = [
       fa: "افتادگی یک‌طرفه صورت، ضعف شدید بازو و اختلال ناگهانی تکلم (معیار FAST).",
       en: "Facial droop, unilateral arm drift, slurred speech (FAST criteria).",
     },
+    symptoms: {
+      fa: ["ضعف یا بی‌حسی ناگهانی یک سمت صورت و بدن", "اختلال ناگهانی تکلم یا درک کلام (آفازی)", "تاری دید یا نیمه‌کوری"],
+      en: ["Sudden unilateral face/arm/leg weakness", "Sudden dysarthria or aphasia", "Acute visual field loss"],
+    },
+    regionalEffects: {
+      fa: "انسداد شریان مغزی میانی (MCA) ← ضعف اندام فوقانی و صورت طرف مقابل؛ انسداد ACA ← ضعف بیشتر اندام تحتانی مقابل.",
+      en: "MCA occlusion → contralateral face/arm weakness & aphasia; ACA occlusion → contralateral leg weakness.",
+    },
+    diagnosticCriteria: {
+      fa: "CT اسکن مغز بدون کنتراست فوری برای رد خونریزی + امتیاز NIHSS؛ ترومبولیز با tPA زیر ۴.۵ ساعت.",
+      en: "Immediate non-contrast Head CT to rule out hemorrhage + NIHSS; IV alteplase/tenecteplase <4.5h.",
+    },
+    redFlags: {
+      fa: "زمان = مغز (Time is Brain): انسداد رگ بزرگ (LVO) قابل ترومبکتومی مکانیکی تا ۲۴ ساعت در بیماران منتخب.",
+      en: "Large vessel occlusion (LVO) → urgent mechanical thrombectomy evaluation.",
+    },
+    pathologyVisual: { kind: "ischemia", severity: 0.94 },
     aliases: ["سکته مغزی", "فلج", "ایسکمی مغز", "stroke", "cva", "infarction"],
     source: "Harrison's 21st Ed, Ch 419 / Robbins Ch 28",
     sites: [
@@ -614,6 +897,19 @@ export const diseases: Disease[] = [
       fa: "آتروفی پیش‌رونده هیپوکامپ، از دست دادن شدید حافظه کوتاه‌مدت، زوال عملکردهای عالی شناختی و ناتوانی در خودفرمانی.",
       en: "Profound hippocampal atrophy, loss of recent episodic memory, spatial disorientation, and severe cognitive decline.",
     },
+    symptoms: {
+      fa: ["فراموشی رویدادهای اخیر (حافظه کوتاه‌مدت)", "گم‌کردن مسیرهای آشنا", "اختلال در برنامه‌ریزی و نام‌گذاری اشیاء"],
+      en: ["Progressive short-term episodic memory loss", "Visuospatial disorientation", "Executive dysfunction & anomia"],
+    },
+    regionalEffects: {
+      fa: "آتروفی دوطرفه هیپوکامپ و لوب تمپورال میانی ← گسترش به کورتکس ارتباطی فرونتال و پاریتال.",
+      en: "Bilateral hippocampal & medial temporal atrophy → progressive neocortical atrophy.",
+    },
+    diagnosticCriteria: {
+      fa: "آزمون شناختی MMSE / MoCA + MRI مغز (آتروفی هیپوکامپ) و رد علل قابل برگشت دمانس (کمبود B12، تیروئید).",
+      en: "MMSE/MoCA cognitive testing + Brain MRI (hippocampal atrophy) & ruling out reversible causes.",
+    },
+    pathologyVisual: { kind: "demyelination", severity: 0.72 },
     aliases: ["آلزایمر", "دمانس", "زوال عقل", "فراموشی", "alzheimer", "dementia"],
     source: "Robbins & Cotran 10th Ed, Ch 28",
     sites: [
@@ -637,6 +933,19 @@ export const diseases: Disease[] = [
       fa: "ترومور در حالت استراحت (Resting Tremor)، کندی حرکات (Bradykinesia)، سفتی عضلانی چرخدنده‌ای (Rigidity) و اختلال در تعادل و قامت.",
       en: "Pill-rolling resting tremor, profound bradykinesia, cogwheel rigidity, and postural instability.",
     },
+    symptoms: {
+      fa: ["لرزش یک‌طرفه دست در استراحت (شمردن سکه)", "کندی شروع حرکت و قدم‌های کوتاه کشیده", "چهره بی‌حالت و دست‌خط ریز (میکروگرافیا)"],
+      en: ["Unilateral pill-rolling resting tremor", "Bradykinesia & shuffling gait", "Hypomimia & micrographia"],
+    },
+    regionalEffects: {
+      fa: "تحلیل جسم سیاه در مغز میانی ← کاهش دوپامین در استریاتوم ← اختلال مسیر حرکتی عقده‌های قاعده‌ای.",
+      en: "Midbrain substantia nigra degeneration → striatal dopamine depletion → extrapyramidal motor dysfunction.",
+    },
+    diagnosticCriteria: {
+      fa: "معیارهای بالینی MDS: برادیکینزی اجباری + حداقل یکی از ترمور استراحتی یا سفتی چرخدنده‌ای + پاسخ مثبت به لوودوپا.",
+      en: "MDS Clinical Criteria: Bradykinesia + resting tremor or cogwheel rigidity + clear levodopa response.",
+    },
+    pathologyVisual: { kind: "demyelination", severity: 0.76 },
     aliases: ["پارکینسون", "لرزش دست", "دوپامین", "ماده سیاه", "parkinson", "tremor"],
     source: "Harrison's 21st Ed, Ch 427",
     sites: [
@@ -664,6 +973,23 @@ export const diseases: Disease[] = [
       fa: "کاهش سطح هورمون‌های تیروئیدی (T3/T4)، کاهش متابولیسم پایه، خستگی مزمن، عدم تحمل سرما، افزایش وزن، یبوست و گواتر بدون درد.",
       en: "Hypometabolic state, weight gain, extreme cold intolerance, lethargy, bradycardia, and non-toxic goiter.",
     },
+    symptoms: {
+      fa: ["خستگی و خواب‌آلودگی", "عدم تحمل سرما", "افزایش وزن، یبوست و خشکی پوست", "تورم بدون درد جلوی گردن (گواتر)"],
+      en: ["Fatigue & lethargy", "Cold intolerance", "Weight gain, constipation & dry skin", "Painless goiter"],
+    },
+    regionalEffects: {
+      fa: "ارتشاح لنفوسیتی در تیروئید ← کاهش متابولیسم سیستمیک، برادیکاردی و تأخیر فاز برگشت رفلکس‌های وتری.",
+      en: "Lymphocytic thyroid destruction → systemic hypometabolism, bradycardia & delayed DTR relaxation.",
+    },
+    diagnosticCriteria: {
+      fa: "افزایش TSH سرم + کاهش Free T4 + مثبت‌بودن آنتی‌بادی Anti-TPO.",
+      en: "Elevated serum TSH + low Free T4 + positive Anti-TPO antibodies.",
+    },
+    redFlags: {
+      fa: "کمای میگزدم (Myxedema Coma): هیپوترمی، برادیکاردی شدید، هیپوناترمی و افت هوشیاری ← لووتیروکسین IV + هیدروکورتیزون.",
+      en: "Myxedema coma (hypothermia, bradycardia, coma) → IV levothyroxine + hydrocortisone.",
+    },
+    pathologyVisual: { kind: "inflammation", severity: 0.72, rhythmId: "sinus_bradycardia" },
     aliases: ["تیروئید", "کم کاری تیروئید", "هاشیموتو", "گواتر", "thyroid", "hypothyroidism", "hashimoto"],
     source: "Robbins & Cotran 10th Ed, Ch 24 / Harrison's Ch 383",
     sites: [
@@ -691,6 +1017,19 @@ export const diseases: Disease[] = [
       fa: "درد مفصلی هنگام تحمل وزن و راه‌رفتن، خشکی صبحگاهی کوتاه، تغییر شکل زانو/لگن، کریپتاسیون صوتی و کاهش شدید دامنه حرکتی.",
       en: "Weight-bearing mechanical joint pain, limited range of motion, crepitus, and joint deformity.",
     },
+    symptoms: {
+      fa: ["درد مفصل زانو یا لگن که با فعالیت تشدید و با استراحت بهتر می‌شود", "خشکی صبحگاهی کوتاه (<۳۰ دقیقه)", "صدای ساییدگی (کرپیتوس) مفصل"],
+      en: ["Activity-worsened joint pain relieved by rest", "Brief morning stiffness (<30 min)", "Joint crepitus"],
+    },
+    regionalEffects: {
+      fa: "فرسایش غضروف مفصلی فمور و کپسول مفصل لگن/زانو ← تغییر محور مکانیکی اندام تحتانی و لنگش.",
+      en: "Femoral/acetabular cartilage loss → mechanical malalignment, osteophyte formation & antalgic gait.",
+    },
+    diagnosticCriteria: {
+      fa: "رادیوگرافی (طبقه‌بندی Kellgren-Lawrence): باریک‌شدن نامتقارن فضای مفصلی، استئوفیت، اسکلروز ساب‌کندرال و کیست استخوانی.",
+      en: "Plain radiograph: asymmetric joint space narrowing, osteophytes, subchondral sclerosis & cysts.",
+    },
+    pathologyVisual: { kind: "fibrosis", severity: 0.75 },
     aliases: ["آرتروز", "ساییدگی مفصل", "درد زانو", "درد لگن", "استئوآرتریت", "osteoarthritis", "joint wear"],
     source: "Cecil Textbook of Medicine 27th Ed, Ch 241",
     sites: [
@@ -718,6 +1057,23 @@ export const diseases: Disease[] = [
       fa: "فشردگی پیشابراه پروستاتیک، تکرر ادرار شبانه (Nocturia)، کاهش فشار جهش ادرار، احتباس ادراری و مستعدسازی به عفونت‌های مثانه.",
       en: "Prostatic urethral compression, urinary hesitancy, weak stream, nocturia, and urinary retention.",
     },
+    symptoms: {
+      fa: ["تکرر ادرار و شب‌ادراری (نوکتوریا)", "تأخیر در شروع ادرار و جریان ضعیف", "احساس تخلیه ناقص مثانه"],
+      en: ["Urinary frequency & nocturia", "Hesitancy & weak urinary stream", "Incomplete bladder emptying"],
+    },
+    regionalEffects: {
+      fa: "بزرگی غده پروستات ← فشرده‌شدن پیشابراه پروستاتیک و هیپرتروفی جبرانی عضله دترسور مثانه.",
+      en: "Prostatic enlargement → urethral obstruction & compensatory bladder detrusor hypertrophy.",
+    },
+    diagnosticCriteria: {
+      fa: "امتیاز علائم IPSS + معاینه رکتال (پروستات بزرگ و صاف) + سونوگرافی حجم باقیمانده ادرار (PVR) و آزمایش PSA برای غربالگری.",
+      en: "IPSS symptom score + DRE (smooth, symmetrically enlarged prostate) + post-void residual US.",
+    },
+    redFlags: {
+      fa: "احتباس حاد ادراری (ناتوانی کامل در دفع + مثانه متسع دردناک) ← سونداژ فوری مثانه.",
+      en: "Acute urinary retention with painful suprapubic distension → immediate bladder catheterization.",
+    },
+    pathologyVisual: { kind: "hypertrophy", severity: 0.78 },
     aliases: ["پروستات", "بزرگی پروستات", "بی پی اچ", "مشکل ادرار", "prostate", "bph"],
     source: "Robbins & Cotran 10th Ed, Ch 21",
     sites: [
@@ -887,6 +1243,8 @@ export const diseases: Disease[] = [
       en: "Flash pulmonary edema with pink frothy sputum and severe hypoxemia.",
     },
     pathologyVisual: { kind: "hypertrophy", severity: 0.85, rhythmId: "third_heart_sound" },
+    linkedCardiacOverlay: true,
+    linkedMicroAnatomy: "alveolus",
     aliases: ["نارسایی قلب", "احتقان قلب", "chf", "hfref", "heart failure", "s3"],
     source: "Braunwald's Heart Disease 12th Ed / Harrison's 21st Ed, Ch 257",
     sites: [
@@ -933,6 +1291,7 @@ export const diseases: Disease[] = [
       en: "Onset of syncope or heart failure — urgent valve replacement (SAVR/TAVR) indicated.",
     },
     pathologyVisual: { kind: "stenosis", severity: 0.85, rhythmId: "aortic_stenosis" },
+    linkedCardiacOverlay: true,
     aliases: ["تنگی آئورت", "دریچه آئورت", "سوفل آئورت", "aortic stenosis", "tavr"],
     source: "Braunwald's 12th Ed / Harrison's 21st Ed, Ch 261",
     sites: [
@@ -1247,6 +1606,7 @@ export const diseases: Disease[] = [
       en: "Positive Phalen & Tinel signs + Nerve Conduction Study (NCS) slowing across wrist.",
     },
     pathologyVisual: { kind: "stenosis", severity: 0.7 },
+    linkedSurgicalSpaceId: "carpal_tunnel",
     aliases: ["تونل کارپال", "عصب مدین", "خواب رفتن دست", "cts", "carpal tunnel", "median nerve"],
     source: "Magee Orthopedic Assessment 7th Ed / Bates' Guide 13th Ed",
     sites: [
@@ -1283,6 +1643,7 @@ export const diseases: Disease[] = [
       en: "Murphy's sign + RUQ Ultrasound (wall thickening >3 mm, pericholecystic fluid, sonographic Murphy's).",
     },
     pathologyVisual: { kind: "inflammation", severity: 0.84 },
+    linkedSurgicalSpaceId: "calots_triangle",
     aliases: ["کوله سیستیت", "التهاب کیسه صفرا", "مورفی", "cholecystitis", "murphy", "gallbladder"],
     source: "Schwartz's Principles of Surgery 11th Ed, Ch 32",
     sites: [
@@ -1363,6 +1724,7 @@ export const diseases: Disease[] = [
       en: "Irreducible, tender, erythematous bulge → strangulation requiring immediate repair.",
     },
     pathologyVisual: { kind: "hypertrophy", severity: 0.72 },
+    linkedSurgicalSpaceId: "hesselbachs_triangle",
     aliases: ["فتق", "اینگوینال", "مغبنی", "هسلباخ", "hernia", "inguinal", "hesselbach"],
     source: "Schwartz's Principles of Surgery 11th Ed, Ch 37",
     sites: [

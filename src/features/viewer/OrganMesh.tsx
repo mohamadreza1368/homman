@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import type { ThreeEvent } from "@react-three/fiber";
+import { useFrame, type ThreeEvent } from "@react-three/fiber";
 
 import type { ManifestOrgan } from "@/lib/schemas";
 import { GHOST_CLICK_THROUGH, type PathologyOverlay } from "@/stores/sceneStore";
@@ -397,6 +397,14 @@ export const OrganMesh = memo(function OrganMesh({
     coverageTouches,
     coverageBusiest,
   ]);
+
+  useFrame(({ clock }) => {
+    if (!overlay || selected || !(material instanceof THREE.MeshStandardMaterial)) return;
+    if (!/inflam|ischemi|hemorrhag|effus|stenos|necros|infarct/i.test(overlay.pathology)) return;
+    const baseIntensity = 0.22 + Math.min(Math.max(overlay.severity, 0), 1) * 0.35;
+    const pulse = Math.sin(clock.elapsedTime * 3.8) * 0.16;
+    material.emissiveIntensity = Math.max(0.08, baseIntensity + pulse);
+  });
 
   const handleClick = useCallback(
     (e: ThreeEvent<MouseEvent>) => {

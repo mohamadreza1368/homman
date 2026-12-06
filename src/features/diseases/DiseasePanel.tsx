@@ -5,7 +5,11 @@ import {
   ArrowUpRight,
   BookOpen,
   ClipboardCheck,
+  Eye,
+  HeartPulse,
   MapPin,
+  Microscope,
+  Scissors,
   Search,
   ShieldAlert,
   Sparkles,
@@ -81,6 +85,9 @@ export function DiseasePanel() {
   const [activeDiseaseId, setActiveDiseaseId] = useState<string | null>(null);
   const selectedOnly = useNavigationStore((s) => s.diseaseSelectedOnly);
   const setSelectedOnly = useNavigationStore((s) => s.setDiseaseSelectedOnly);
+  const openSurgicalAtlas = useNavigationStore((s) => s.openSurgicalAtlas);
+  const setMicroAnatomyScene = useNavigationStore((s) => s.setMicroAnatomyScene);
+  const isolateSurgicalSpace = useSceneStore((s) => s.isolateSurgicalSpace);
 
   useEffect(() => {
     if (selected.length > 0) {
@@ -137,6 +144,20 @@ export function DiseasePanel() {
       organ_id: mappedOrganIds[0]!,
     });
     setActiveDiseaseId(d.id);
+  }
+
+  function isolateAffectedDisease(d: Disease) {
+    const mappedOrganIds = Array.from(
+      new Set(
+        d.sites.flatMap((site) => (site[model] ?? []).filter((id) => Boolean(organs[id]))),
+      ),
+    );
+    if (mappedOrganIds.length === 0) return;
+    simulateDisease(d);
+    apply({
+      action: "isolate_structures",
+      organ_ids: mappedOrganIds,
+    });
   }
 
   const matches = searchDiseases(query);
@@ -297,7 +318,7 @@ export function DiseasePanel() {
 
               {/* 3D Pathology Simulation Trigger */}
               {hasMappedSites && (
-                <div className="mt-3 flex items-center gap-2">
+                <div className="mt-3 flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => (isSimulating ? clearSimulation() : simulateDisease(d))}
@@ -319,6 +340,58 @@ export function DiseasePanel() {
                       </>
                     )}
                   </button>
+                  <button
+                    type="button"
+                    title={fa ? "ایزوله‌سازی اندام درگیر و شفاف‌سازی بافت‌های اطراف" : "Isolate affected organ"}
+                    onClick={() => isolateAffectedDisease(d)}
+                    className="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-800/80 px-2.5 py-2 text-[11px] font-medium text-slate-200 transition hover:border-teal-400/40 hover:text-teal-200"
+                  >
+                    <Eye size={13} aria-hidden="true" />
+                    {fa ? "ایزوله" : "Isolate"}
+                  </button>
+                </div>
+              )}
+
+              {/* Cross-module clinical links */}
+              {(d.linkedSurgicalSpaceId || d.linkedMicroAnatomy || d.linkedCardiacOverlay) && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {d.linkedSurgicalSpaceId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        isolateSurgicalSpace(d.linkedSurgicalSpaceId!);
+                        openSurgicalAtlas();
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-amber-400/30 bg-amber-500/10 px-2 py-1 text-[11px] font-medium text-amber-200 transition hover:bg-amber-500/20"
+                    >
+                      <Scissors size={12} aria-hidden="true" />
+                      {fa ? "فضای جراحی مرتبط" : "Linked Surgical Space"}
+                    </button>
+                  )}
+                  {d.linkedMicroAnatomy && (
+                    <button
+                      type="button"
+                      onClick={() => setMicroAnatomyScene(d.linkedMicroAnatomy!)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/10 px-2 py-1 text-[11px] font-medium text-cyan-200 transition hover:bg-cyan-500/20"
+                    >
+                      <Microscope size={12} aria-hidden="true" />
+                      {fa ? "میکروآناتومی ۳D" : "3D Micro-Anatomy"}
+                    </button>
+                  )}
+                  {d.linkedCardiacOverlay && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const st = useSceneStore.getState();
+                        if (!st.conductionSystemVisible) st.toggleConductionSystem();
+                        if (!st.ecgLeadsVisible) st.toggleEcgLeads();
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/10 px-2 py-1 text-[11px] font-medium text-rose-200 transition hover:bg-rose-500/20"
+                    >
+                      <HeartPulse size={12} aria-hidden="true" />
+                      {fa ? "هدایت قلبی و ECG" : "Conduction & ECG"}
+                    </button>
+                  )}
                 </div>
               )}
 

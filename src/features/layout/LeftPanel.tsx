@@ -1,21 +1,38 @@
-import { useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 
-import { StudyPanel } from "@/features/study/StudyPanel";
 import { AnatomyTree } from "@/features/tree/AnatomyTree";
-import { UsagePanel } from "@/features/usage/UsagePanel";
 import { ViewControls } from "@/features/viewer/ViewControls";
-import { StatusWindow } from "@/features/help/StatusWindow";
 import { StorageNotice } from "./StorageNotice";
 import { APP_VERSION_LABEL } from "@/lib/appVersion";
 import { useStudyStore } from "@/stores/studyStore";
 import { useInterfaceLanguage } from "@/stores/interfaceLanguage";
 import { useNavigationStore } from "@/stores/navigationStore";
-import { DiseasePanel } from "@/features/diseases/DiseasePanel";
 import { BrandLogo } from "@/components/BrandLogo";
-import { AnatomyQuiz } from "@/features/anatomy/AnatomyQuiz";
-import { HeartLearningPath } from "@/features/anatomy/HeartLearningPath";
-import { StructureEducation } from "@/features/anatomy/StructureEducation";
-import { ClinicalAtlasHub } from "@/features/anatomy/ClinicalAtlasHub";
+
+const LazyStatusWindow = lazy(() =>
+  import("@/features/help/StatusWindow").then((m) => ({ default: m.StatusWindow })),
+);
+const LazyClinicalAtlasHub = lazy(() =>
+  import("@/features/anatomy/ClinicalAtlasHub").then((m) => ({ default: m.ClinicalAtlasHub })),
+);
+const LazyDiseasePanel = lazy(() =>
+  import("@/features/diseases/DiseasePanel").then((m) => ({ default: m.DiseasePanel })),
+);
+const LazyStructureEducation = lazy(() =>
+  import("@/features/anatomy/StructureEducation").then((m) => ({ default: m.StructureEducation })),
+);
+const LazyHeartLearningPath = lazy(() =>
+  import("@/features/anatomy/HeartLearningPath").then((m) => ({ default: m.HeartLearningPath })),
+);
+const LazyAnatomyQuiz = lazy(() =>
+  import("@/features/anatomy/AnatomyQuiz").then((m) => ({ default: m.AnatomyQuiz })),
+);
+const LazyStudyPanel = lazy(() =>
+  import("@/features/study/StudyPanel").then((m) => ({ default: m.StudyPanel })),
+);
+const LazyUsagePanel = lazy(() =>
+  import("@/features/usage/UsagePanel").then((m) => ({ default: m.UsagePanel })),
+);
 
 /**
  * Primary left sidebar container hosting Anatomy Tree, Disease Knowledgebase, Education,
@@ -26,6 +43,11 @@ export function LeftPanel() {
   const setCurrentTab = useNavigationStore((state) => state.setLeftPanelTab);
   const [isQuizActive, setIsQuizActive] = useState(false);
   const [isStatusVisible, setIsStatusVisible] = useState(false);
+  const [visitedTabs, setVisitedTabs] = useState<Record<string, boolean>>({ [currentTab]: true });
+
+  useEffect(() => {
+    setVisitedTabs((prev) => (prev[currentTab] ? prev : { ...prev, [currentTab]: true }));
+  }, [currentTab]);
 
   const registeredNotesCount = useStudyStore((state) => state.stats?.notes ?? 0);
   const currentLanguage = useInterfaceLanguage((state) => state.language);
@@ -37,16 +59,26 @@ export function LeftPanel() {
       dir={isPersian ? "rtl" : "ltr"}
       className="flex h-full min-h-0 flex-col bg-slate-900/95 backdrop-blur-2xl"
     >
-      <div className="flex items-center gap-3 border-b border-teal-900/50 px-4 py-4">
-        <BrandLogo variant="mark-dark" className="h-9 w-9" decorative />
-        <div className="min-w-0">
-          <div className="text-sm font-bold tracking-[0.18em] text-white" dir="ltr">
-            HOOMAAN STUDIO
-          </div>
-          <div className="mt-0.5 text-[10px] text-teal-300/80">
-            {isPersian ? "فضای یادگیری بدن انسان" : "Explore the human body"}
+      <div className="flex items-center justify-between gap-2 border-b border-teal-900/50 px-4 py-3 sm:py-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <BrandLogo variant="mark-dark" className="h-8 w-8 shrink-0 sm:h-9 sm:w-9" decorative />
+          <div className="min-w-0">
+            <div className="truncate text-sm font-bold tracking-[0.18em] text-white" dir="ltr">
+              HOOMAAN STUDIO
+            </div>
+            <div className="mt-0.5 truncate text-[10px] text-teal-300/80">
+              {isPersian ? "فضای یادگیری بدن انسان" : "Explore the human body"}
+            </div>
           </div>
         </div>
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new CustomEvent("hoomaan:close-tree"))}
+          aria-label={isPersian ? "بستن پنل" : "Close panel"}
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-700/70 bg-slate-800/70 text-xs text-slate-300 transition hover:border-teal-400/50 hover:text-white lg:hidden"
+        >
+          ✕
+        </button>
       </div>
 
       <div className="flex shrink-0 border-b border-slate-800 bg-slate-950/40 px-1">
@@ -112,29 +144,53 @@ export function LeftPanel() {
         </div>
       </div>
 
-      {isStatusVisible && <StatusWindow onClose={() => setIsStatusVisible(false)} />}
+      {isStatusVisible && (
+        <Suspense fallback={null}>
+          <LazyStatusWindow onClose={() => setIsStatusVisible(false)} />
+        </Suspense>
+      )}
 
       <div className={`min-h-0 flex-1 ${currentTab === "atlas" ? "" : "hidden"}`}>
         <AnatomyTree />
       </div>
       <div className={`min-h-0 flex-1 overflow-y-auto p-3 ${currentTab === "surgical" ? "" : "hidden"}`}>
-        <ClinicalAtlasHub />
+        {visitedTabs.surgical && (
+          <Suspense fallback={null}>
+            <LazyClinicalAtlasHub />
+          </Suspense>
+        )}
       </div>
       <div className={`min-h-0 flex-1 ${currentTab === "diseases" ? "" : "hidden"}`}>
-        <DiseasePanel />
+        {visitedTabs.diseases && (
+          <Suspense fallback={null}>
+            <LazyDiseasePanel />
+          </Suspense>
+        )}
       </div>
       <div className={`min-h-0 flex-1 overflow-y-auto ${currentTab === "education" ? "" : "hidden"}`}>
-        <div className="space-y-4 p-4">
-          {!isQuizActive && <StructureEducation />}
-          <HeartLearningPath />
-          <AnatomyQuiz onActiveChange={setIsQuizActive} />
-        </div>
+        {visitedTabs.education && (
+          <Suspense fallback={null}>
+            <div className="space-y-4 p-4">
+              {!isQuizActive && <LazyStructureEducation />}
+              <LazyHeartLearningPath />
+              <LazyAnatomyQuiz onActiveChange={setIsQuizActive} />
+            </div>
+          </Suspense>
+        )}
       </div>
       <div className={`min-h-0 flex-1 ${currentTab === "study" ? "" : "hidden"}`}>
-        <StudyPanel />
+        {visitedTabs.study && (
+          <Suspense fallback={null}>
+            <LazyStudyPanel />
+          </Suspense>
+        )}
       </div>
       <div className={`min-h-0 flex-1 ${currentTab === "usage" ? "" : "hidden"}`}>
-        <UsagePanel />
+        {visitedTabs.usage && (
+          <Suspense fallback={null}>
+            <LazyUsagePanel />
+          </Suspense>
+        )}
       </div>
 
       <StorageNotice />
