@@ -6,7 +6,8 @@ import { useInterfaceLanguage } from "@/stores/interfaceLanguage";
 import { useSessionAuth } from "@/stores/sessionAuth";
 
 /**
- * Branded login and entry screen shown before opening the 3D atlas workspace.
+ * Local study profile entry screen shown before opening the 3D atlas workspace.
+ * Clearly communicates local-only storage without implying remote server authentication.
  */
 export function LoginScreen() {
   const language = useInterfaceLanguage((s) => s.language);
@@ -17,8 +18,6 @@ export function LoginScreen() {
   const enterAsGuest = useSessionAuth((s) => s.enterAsGuest);
 
   const [identity, setIdentity] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,10 +45,7 @@ export function LoginScreen() {
       aria-label={fa ? "ورود به هومان" : "Sign in to HOOMAAN"}
     >
       {/* Ambient medical teal + amber radial glow */}
-      <div
-        aria-hidden
-        className="pointer-events-none fixed inset-0 overflow-hidden"
-      >
+      <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
         <div className="absolute -top-32 left-1/2 h-[420px] w-[620px] -translate-x-1/2 rounded-full bg-teal-500/10 blur-[120px]" />
         <div className="absolute -bottom-32 left-1/2 h-[340px] w-[520px] -translate-x-1/2 rounded-full bg-amber-500/8 blur-[120px]" />
       </div>
@@ -86,14 +82,17 @@ export function LoginScreen() {
         </div>
       </div>
 
-      {/* Centered HOOMAAN brand & login card */}
+      {/* Centered HOOMAAN brand & local study profile card */}
       <div className="relative z-10 mx-auto my-6 w-full max-w-md rounded-2xl border border-slate-800/90 bg-slate-900/75 p-7 shadow-2xl backdrop-blur-md">
         <div className="flex flex-col items-center text-center">
           <BrandLogo
             variant="full-dark"
             className="h-32 w-auto drop-shadow-[0_0_24px_rgba(20,184,166,0.16)]"
           />
-          <p className="mt-4 text-xs leading-relaxed text-slate-400">
+          <span className="mt-3 inline-block rounded-full border border-teal-500/30 bg-teal-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-teal-300">
+            {fa ? "پروفایل مطالعهٔ محلی (ذخیره روی همین دستگاه)" : "Local Study Profile (On-Device Only)"}
+          </span>
+          <p className="mt-2.5 text-xs leading-relaxed text-slate-400">
             {fa
               ? "اطلس تعاملی سه‌بعدی آناتومی انسان و دستیار هوشمند آموزش پزشکی"
               : "Interactive 3D Human Anatomy Atlas & AI Study Assistant"}
@@ -117,34 +116,11 @@ export function LoginScreen() {
                 setIdentity(event.target.value);
                 if (error) setError(null);
               }}
-              placeholder={fa ? "مثلاً دکتر احمدی یا email@example.com" : "e.g. Dr. Ahmadi or name@example.com"}
-              className="w-full rounded-lg border border-slate-700/80 bg-slate-950/80 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-600 focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
-            />
-          </div>
-
-          <div>
-            <div className="mb-1.5 flex items-center justify-between">
-              <label
-                htmlFor="login-password"
-                className="block text-xs font-medium text-slate-300"
-              >
-                {fa ? "رمز عبور" : "Password"}
-              </label>
-              <button
-                type="button"
-                onClick={() => setShowPassword((v) => !v)}
-                className="text-[11px] text-slate-400 transition hover:text-teal-300"
-              >
-                {showPassword ? (fa ? "مخفی کردن" : "Hide") : fa ? "نمایش" : "Show"}
-              </button>
-            </div>
-            <input
-              id="login-password"
-              type={showPassword ? "text" : "password"}
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder={fa ? "اختیاری برای ورود محلی" : "Optional for local study session"}
+              placeholder={
+                fa
+                  ? "مثلاً دکتر احمدی یا نام مطالعهٔ شما"
+                  : "e.g. Dr. Ahmadi or your study profile name"
+              }
               className="w-full rounded-lg border border-slate-700/80 bg-slate-950/80 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-600 focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
             />
           </div>

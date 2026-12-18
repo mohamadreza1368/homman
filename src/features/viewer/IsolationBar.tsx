@@ -39,7 +39,7 @@ export function IsolationBar() {
 
   const panelInlineStyle = position
     ? { left: position.x, top: position.y }
-    : { left: "50%", top: 36, transform: "translateX(-50%)" };
+    : { left: "50%", top: 108, transform: "translateX(-50%)" };
 
   return (
     <aside className="pointer-events-none absolute inset-0 overflow-hidden" aria-label="Study Isolation Bar">

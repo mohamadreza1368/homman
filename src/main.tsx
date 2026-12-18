@@ -21,6 +21,21 @@ export class HoomaanPlatformBootstrap {
     } else {
       this.mountAppTree();
     }
+
+    this.registerAssetServiceWorker();
+  }
+
+  private static registerAssetServiceWorker(): void {
+    if (!import.meta.env.PROD) return;
+    if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+    // Skip service worker inside Tauri custom protocol where assets are already local on disk
+    if ("__TAURI_INTERNALS__" in window) return;
+
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/sw.js").catch(() => {
+        // Offline caching is a progressive enhancement; ignore registration failures
+      });
+    });
   }
 
   private static configureDocumentAttributes(): void {

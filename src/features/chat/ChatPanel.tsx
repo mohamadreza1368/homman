@@ -68,6 +68,29 @@ export function ChatPanel() {
     }
   }, [chatMessages]);
 
+  // Listen for contextual "Ask AI" requests from the 3D selected structure card
+  useEffect(() => {
+    const onAskOrgan = (event: Event) => {
+      const detail = (event as CustomEvent<{ label?: string; subtitle?: string }>).detail;
+      const name = detail?.label?.trim();
+      if (name && !draft.trim()) {
+        setDraft(
+          isPersian
+            ? `دربارهٔ آناتومی، مجاورت‌ها و اهمیت بالینی «${name}» توضیح بده.`
+            : `Explain the anatomy, relations, and clinical significance of ${name}.`,
+        );
+      }
+      window.setTimeout(() => {
+        const textarea = document.querySelector<HTMLTextAreaElement>(
+          "[data-hoomaan-chat-input='true']",
+        );
+        textarea?.focus();
+      }, 60);
+    };
+    window.addEventListener("hoomaan:ask-organ", onAskOrgan);
+    return () => window.removeEventListener("hoomaan:ask-organ", onAskOrgan);
+  }, [draft, isPersian, setDraft]);
+
   return (
     <div
       dir={isPersian ? "rtl" : "ltr"}
@@ -96,6 +119,15 @@ export function ChatPanel() {
             disabled={chatMessages.length === 0}
           />
           <ModeSwitch mode={mode} onChange={beginSession} />
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent("hoomaan:close-chat"))}
+            title={isPersian ? "بستن دستیار" : "Close assistant"}
+            aria-label={isPersian ? "بستن دستیار" : "Close assistant"}
+            className="flex h-6 w-6 items-center justify-center rounded-full border border-slate-700/80 bg-slate-800/70 text-[11px] text-slate-300 transition hover:border-teal-400/50 hover:text-white"
+          >
+            ✕
+          </button>
         </div>
       </header>
 

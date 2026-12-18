@@ -12,6 +12,7 @@ export interface CameraRigProps {
   focusRequest: FocusRequest | null;
   viewpoint: ViewpointRequest | null;
   centres: Map<string, THREE.Vector3>;
+  centersRevision: number;
   offsets: Map<string, THREE.Vector3>;
   boxes: React.RefObject<Map<string, THREE.Box3>>;
   isolatedOrganIds: string[] | null;
@@ -24,6 +25,7 @@ export function CameraRig({
   focusRequest,
   viewpoint,
   centres,
+  centersRevision,
   offsets,
   boxes,
   isolatedOrganIds,
@@ -67,17 +69,53 @@ export function CameraRig({
     }
   }, [bounds, camera, finestDetail]);
 
+  // Smoothly fly camera position & orbit pivot to frame and center any focused organ
+  // (re-runs on centersRevision so async-loaded systems glide as soon as their GLB arrives)
   useEffect(() => {
-    if (!focusRequest || focusRequest.seq === lastFocusSeq.current) return;
-    const center = centres.get(focusRequest.organId);
-    if (!center) return;
-    lastFocusSeq.current = focusRequest.seq;
-    targetGoal.current.copy(center);
+    const orbit = controlsRef.current;
+    if (!focusRequest || !orbit || focusRequest.seq === lastFocusSeq.current) return;
 
+    const organBox = boxes.current.get(focusRequest.organId);
+    const center =
+      centres.get(focusRequest.organId) ??
+      (organBox ? organBox.getCenter(new THREE.Vector3()) : undefined);
+    if (!center) return;
+
+    lastFocusSeq.current = focusRequest.seq;
+
+    const nextTarget = center.clone();
     const displacement = offsets.get(focusRequest.organId);
-    if (displacement) targetGoal.current.add(displacement);
-    activeEasingMode.current = "target";
-  }, [focusRequest, centres, offsets]);
+    if (displacement) nextTarget.add(displacement);
+    targetGoal.current.copy(nextTarget);
+
+    const perspective = camera as THREE.PerspectiveCamera;
+    const bodyRadius =
+      bounds && !bounds.isEmpty()
+        ? Math.max(...bounds.getSize(new THREE.Vector3()).toArray(), 0.5) * 0.5
+        : 0.9;
+
+    const organSize = organBox ? organBox.getSize(new THREE.Vector3()) : new THREE.Vector3(0.12, 0.12, 0.12);
+    const organRadius = Math.max(organSize.x, organSize.y, organSize.z, 0.025) * 0.5;
+
+    const rawDist = framingDistance(organRadius, perspective.fov) * 1.15;
+    const minDist = Math.max(orbit.minDistance * 2.5, organRadius * 2.5, 0.16);
+    const maxDist = Math.min(orbit.maxDistance, bodyRadius * 2.4);
+    const desiredDist = THREE.MathUtils.clamp(rawDist, minDist, maxDist);
+
+    // Keep the user's current horizontal azimuth while leveling vertical pitch so the organ is centered cleanly
+    const currentOffset = camera.position.clone().sub(orbit.target);
+    const horizLen = Math.hypot(currentOffset.x, currentOffset.z);
+    const viewDir =
+      horizLen > 1e-3
+        ? new THREE.Vector3(currentOffset.x / horizLen, 0.16, currentOffset.z / horizLen).normalize()
+        : new THREE.Vector3(0, 0.16, 1).normalize();
+
+    positionGoal.current.copy(nextTarget).addScaledVector(viewDir, desiredDist);
+
+    // Pause OrbitControls damping during programmatic glide so internal velocity never fights the lerp
+    orbit.enableDamping = false;
+    activeEasingMode.current = "both";
+  }, [focusRequest, centres, centersRevision, offsets, boxes, bounds, camera]);
 
   useEffect(() => {
     const orbit = controlsRef.current;
@@ -86,7 +124,7 @@ export function CameraRig({
 
     const perspective = camera as THREE.PerspectiveCamera;
     const relativeOffset = camera.position.clone().sub(orbit.target);
-    const currentDist = relativeOffset.length();
+    const currentDist = Math.max(relativeOffset.length(), 1e-3);
 
     if (viewpoint.kind === "dolly") {
       const clampedDist = THREE.MathUtils.clamp(
@@ -125,14 +163,16 @@ export function CameraRig({
         );
     }
 
+    orbit.enableDamping = false;
     activeEasingMode.current = "both";
-  }, [viewpoint, camera, isolatedOrganIds, leftSign]);
+  }, [viewpoint, camera, isolatedOrganIds, leftSign, boxes]);
 
   useFrame((_, delta) => {
     const orbit = controlsRef.current;
     if (!orbit || activeEasingMode.current === "none") return;
 
-    const alpha = 1 - Math.pow(0.005, delta);
+    const dt = Math.min(delta, 0.05);
+    const alpha = 1 - Math.exp(-7.5 * dt);
     orbit.target.lerp(targetGoal.current, alpha);
     if (activeEasingMode.current === "both") {
       camera.position.lerp(positionGoal.current, alpha);
@@ -140,9 +180,9 @@ export function CameraRig({
     orbit.update();
 
     const isSettled =
-      orbit.target.distanceToSquared(targetGoal.current) < 1e-8 &&
+      orbit.target.distanceToSquared(targetGoal.current) < 1e-6 &&
       (activeEasingMode.current === "target" ||
-        camera.position.distanceToSquared(positionGoal.current) < 1e-8);
+        camera.position.distanceToSquared(positionGoal.current) < 1e-6);
 
     if (isSettled) {
       orbit.target.copy(targetGoal.current);
@@ -150,6 +190,7 @@ export function CameraRig({
         camera.position.copy(positionGoal.current);
       }
       orbit.update();
+      orbit.enableDamping = true;
       activeEasingMode.current = "none";
     }
   });
@@ -167,6 +208,9 @@ export function CameraRig({
       makeDefault
       onStart={() => {
         activeEasingMode.current = "none";
+        if (controlsRef.current) {
+          controlsRef.current.enableDamping = true;
+        }
       }}
     />
   );

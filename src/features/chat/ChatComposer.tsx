@@ -30,6 +30,7 @@ export function ChatComposer({
     <div className="shrink-0 border-t border-slate-800 p-3">
       <div className="relative">
         <GrowingTextarea
+          data-hoomaan-chat-input="true"
           value={draft}
           onChange={(event) => onDraftChange(event.target.value)}
           onKeyDown={(event) => {

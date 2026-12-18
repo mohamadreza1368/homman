@@ -25,6 +25,8 @@ afterEach(cleanup);
 
 it("hides panels without unmounting their subscriptions or drafts", () => {
   render(<App />);
+  // Assistant starts collapsed by default in canvas-first mode while staying mounted
+  fireEvent.click(screen.getByTitle("Show the assistant"));
   const chat = screen.getByLabelText("Chat draft");
   const note = screen.getByLabelText("Note draft");
   fireEvent.change(chat, { target: { value: "Keep chat" } });

@@ -1,16 +1,60 @@
-import type { HeartRhythmId } from "@/lib/schemas";
+import type { GenderModel, HeartRhythmId, ManifestOrgan } from "@/lib/schemas";
+import type { PathologyOrganRole, PathologySurfacePattern } from "@/stores/sceneStoreTypes";
 import { normalizeMedicalSearchTerm } from "./diseaseCorrelationEngine";
+import { STAGED_PATHOLOGY_PROFILES } from "./stagedProfiles";
+
+export type DiseaseStage = 1 | 2 | 3;
 
 export type PathologyVisualKind =
   | "ischemia"
   | "inflammation"
   | "fibrosis"
+  | "steatosis"
+  | "congestion"
+  | "dilation"
+  | "atrophy"
   | "effusion"
   | "hemorrhage"
   | "stenosis"
   | "demyelination"
   | "stone"
   | "hypertrophy";
+
+export interface DiseaseStageSpec {
+  stage: DiseaseStage;
+  label: { fa: string; en: string };
+  summary: { fa: string; en: string };
+}
+
+export interface DiseaseOrganStageEffect {
+  kind: PathologyVisualKind;
+  severity: number;
+  scaleMultiplier?: number;
+  surfacePattern?: PathologySurfacePattern;
+  mechanism: { fa: string; en: string };
+}
+
+export interface DiseaseOrganEffect {
+  fa: string;
+  en: string;
+  male: string[];
+  female: string[];
+  role: PathologyOrganRole;
+  byStage: Partial<Record<DiseaseStage, DiseaseOrganStageEffect>>;
+}
+
+export interface ResolvedOrganPathology {
+  organId: string;
+  labelFa: string;
+  labelEn: string;
+  kind: PathologyVisualKind;
+  severity: number;
+  scaleMultiplier?: number;
+  surfacePattern?: PathologySurfacePattern;
+  role?: PathologyOrganRole;
+  mechanismFa?: string;
+  mechanismEn?: string;
+}
 
 /**
  * Curated clinical pathology definition connecting anatomical structures
@@ -33,9 +77,13 @@ export interface Disease {
     severity: number;
     rhythmId?: HeartRhythmId;
   };
+  stages?: DiseaseStageSpec[];
+  organEffects?: DiseaseOrganEffect[];
   linkedSurgicalSpaceId?: string;
   linkedMicroAnatomy?: "nephron" | "hepatic_lobule" | "alveolus" | "dental";
   linkedCardiacOverlay?: boolean;
+  lastReviewed?: string;
+  reviewedBy?: string;
   aliases: string[];
   source: string;
   sites: {
@@ -540,15 +588,272 @@ export const diseases: Disease[] = [
       en: "Hematemesis (variceal bleed), asterixis/confusion (HE), or fever/ascitic pain (SBP).",
     },
     pathologyVisual: { kind: "fibrosis", severity: 0.85 },
+    stages: [
+      {
+        stage: 1,
+        label: { fa: "مرحله ۱: کبد چرب / فیبروز اولیه (F1-F2)", en: "Stage 1: Steatosis / Early Fibrosis (F1-F2)" },
+        summary: {
+          fa: "تجمع چربی درون هپاتوسیت‌ها باعث بزرگی خفیف (هپاتومگالی) و زردی پارانشیم کبد می‌شود؛ فشار پورت هنوز طبیعی است.",
+          en: "Hepatocellular lipid accumulation causes mild fatty hepatomegaly and yellow-ochre discoloration; portal pressure remains near normal.",
+        },
+      },
+      {
+        stage: 2,
+        label: { fa: "مرحله ۲: سیروز جبران‌شده (Child-Pugh A/B)", en: "Stage 2: Compensated Cirrhosis (Child-Pugh A/B)" },
+        summary: {
+          fa: "فیبروز پل‌زننده و ندول‌های بازسازی باعث شروع چروکیدگی لوب راست، هیپرتروفی جبرانی لوب کودیت، اتساع ورید پورت و احتقان اولیه طحال و معده می‌شود.",
+          en: "Bridging fibrosis and regenerative nodules initiate right-lobe shrinkage, caudate lobe hypertrophy, portal vein dilation, and early splenic/gastric congestion.",
+        },
+      },
+      {
+        stage: 3,
+        label: { fa: "مرحله ۳: سیروز جبران‌نشده (Child-Pugh C)", en: "Stage 3: Decompensated Cirrhosis (Child-Pugh C)" },
+        summary: {
+          fa: "کبد کوچک و به‌شدت ندولار (Hobnail) همراه با هیپرتانسیون شدید پورت، اسپلنومگالی، واریس مری و اتساع آزیگوس، گاستروپاتی پورت و ایسکمی کلیوی (سندرم هپاتورنال).",
+          en: "Shrunken hobnail macronodular liver with severe portal hypertension, congestive splenomegaly, distal esophageal varices & azygos dilation, portal gastropathy, and hepatorenal cortical ischemia.",
+        },
+      },
+    ],
+    organEffects: [
+      {
+        fa: "کبد (پارانشیم اصلی)",
+        en: "Liver (Main Parenchyma)",
+        male: ["liver"],
+        female: ["bare_area_of_liver", "diaphragmatic_surface_of_liver"],
+        role: "primary",
+        byStage: {
+          1: {
+            kind: "steatosis",
+            severity: 0.58,
+            scaleMultiplier: 1.08,
+            surfacePattern: "smooth",
+            mechanism: {
+              fa: "تجمع تری‌گلیسیرید در هپاتوسیت‌ها (استئاتوز) ← بزرگی خفیف (+۸٪) و رنگ زرد-اخرایی کبد.",
+              en: "Hepatocyte steatosis → mild hepatomegaly (+8%) and yellow-ochre fatty parenchyma.",
+            },
+          },
+          2: {
+            kind: "fibrosis",
+            severity: 0.78,
+            scaleMultiplier: 0.93,
+            surfacePattern: "nodular",
+            mechanism: {
+              fa: "فیبروز پل‌زننده و ندول‌های بازسازی ← سفتی بافت، سطح ندولار و شروع چروکیدگی (-۷٪).",
+              en: "Bridging collagen septa & regenerative nodules → firm nodular surface and early atrophy (-7%).",
+            },
+          },
+          3: {
+            kind: "fibrosis",
+            severity: 0.96,
+            scaleMultiplier: 0.84,
+            surfacePattern: "nodular",
+            mechanism: {
+              fa: "چروکیدگی شدید (-۱۶٪) و نمای Hobnail با ندول‌های درشت و بافت فیبروتیک متراکم.",
+              en: "Marked parenchymal shrinkage (-16%) with coarse hobnail macronodules and dense fibrotic stiffness.",
+            },
+          },
+        },
+      },
+      {
+        fa: "لوب کودیت کبد (سگمان I)",
+        en: "Caudate Lobe (Segment I)",
+        male: ["posterior_segment_of_liver_i"],
+        female: [],
+        role: "primary",
+        byStage: {
+          2: {
+            kind: "hypertrophy",
+            severity: 0.45,
+            scaleMultiplier: 1.12,
+            surfacePattern: "nodular",
+            mechanism: {
+              fa: "هیپرتروفی جبرانی (+۱۲٪) به دلیل تخلیه وریدی مستقیم لوب کودیت به IVC.",
+              en: "Compensatory hypertrophy (+12%) preserved by direct venous drainage into the IVC.",
+            },
+          },
+          3: {
+            kind: "hypertrophy",
+            severity: 0.68,
+            scaleMultiplier: 1.22,
+            surfacePattern: "nodular",
+            mechanism: {
+              fa: "هیپرتروفی بارز لوب کودیت (+۲۲٪) هم‌زمان با آتروفی لوب راست (نشانه کلاسیک رادیولوژی سیروز).",
+              en: "Pronounced caudate lobe hypertrophy (+22%) alongside right-lobe atrophy (classic cirrhosis imaging sign).",
+            },
+          },
+        },
+      },
+      {
+        fa: "ورید پورت کبدی",
+        en: "Hepatic Portal Vein",
+        male: ["hepatic_portal_vein"],
+        female: ["hepatic_portal_vein", "right_branch_of_hepatic_portal_vein", "left_branch_of_hepatic_portal_vein"],
+        role: "secondary_hemodynamic",
+        byStage: {
+          2: {
+            kind: "dilation",
+            severity: 0.62,
+            scaleMultiplier: 1.16,
+            mechanism: {
+              fa: "افزایش مقاومت سینوزوئیدی کبد ← افزایش فشار پورت (>۱۰ mmHg) و اتساع ورید پورت (+۱۶٪).",
+              en: "Elevated sinusoidal resistance → portal hypertension (>10 mmHg) and portal trunk dilation (+16%).",
+            },
+          },
+          3: {
+            kind: "dilation",
+            severity: 0.92,
+            scaleMultiplier: 1.3,
+            mechanism: {
+              fa: "هیپرتانسیون شدید پورت (>۱۲ mmHg) با اتساع برجسته (+۳۰٪)، احتقان وریدی و جریان کند/معکوس.",
+              en: "Severe portal hypertension (>12 mmHg) with marked dilation (+30%), venous engorgement, and sluggish/hepatofugal flow.",
+            },
+          },
+        },
+      },
+      {
+        fa: "طحال (اسپلنومگالی احتقانی)",
+        en: "Spleen (Congestive Splenomegaly)",
+        male: ["spleen"],
+        female: ["diaphragmatic_surface_of_spleen", "hilum_of_spleen"],
+        role: "secondary_hemodynamic",
+        byStage: {
+          2: {
+            kind: "congestion",
+            severity: 0.54,
+            scaleMultiplier: 1.16,
+            mechanism: {
+              fa: "پس‌زدگی فشار از ورید پورت به ورید طحالی ← شروع احتقان و بزرگی خفیف طحال (+۱۶٪).",
+              en: "Retrograde portal venous pressure into splenic vein → early congestive enlargement (+16%).",
+            },
+          },
+          3: {
+            kind: "congestion",
+            severity: 0.9,
+            scaleMultiplier: 1.38,
+            mechanism: {
+              fa: "اسپلنومگالی احتقانی شدید (+۳۸٪) ← پرخونی پولپ قرمز، هیپراسپلنیسم و کاهش پلاکت (ترومبوسیتوپنی).",
+              en: "Severe congestive splenomegaly (+38%) → red-pulp engorgement, hypersplenism, and thrombocytopenia.",
+            },
+          },
+        },
+      },
+      {
+        fa: "مری (واریس‌های تحتانی مری)",
+        en: "Esophagus (Distal Varices)",
+        male: ["oesophagus"],
+        female: [],
+        role: "secondary_hemodynamic",
+        byStage: {
+          3: {
+            kind: "hemorrhage",
+            severity: 0.86,
+            scaleMultiplier: 1.1,
+            mechanism: {
+              fa: "شانت پورتوسیستمیک از ورید معدی چپ به شبکه زیرمخاطی دیستال مری ← واریس متسع با خطر خونریزی کشنده.",
+              en: "Portosystemic shunting via left gastric vein → dilated submucosal distal esophageal varices with rupture risk.",
+            },
+          },
+        },
+      },
+      {
+        fa: "ورید آزیگوس (مسیر شانت پورتوسیستمیک)",
+        en: "Azygos Vein (Portosystemic Shunt)",
+        male: ["azygos_vein"],
+        female: [],
+        role: "secondary_hemodynamic",
+        byStage: {
+          3: {
+            kind: "dilation",
+            severity: 0.78,
+            scaleMultiplier: 1.24,
+            mechanism: {
+              fa: "اتساع جبرانی ورید آزیگوس (+۲۴٪) برای تخلیه خون واریس‌های مری به ورید اجوف فوقانی.",
+              en: "Compensatory azygos vein dilation (+24%) shunting esophageal variceal blood into the superior vena cava.",
+            },
+          },
+        },
+      },
+      {
+        fa: "معده (گاستروپاتی هیپرتانسیو پورت)",
+        en: "Stomach (Portal Hypertensive Gastropathy)",
+        male: ["stomach"],
+        female: [],
+        role: "secondary_hemodynamic",
+        byStage: {
+          2: {
+            kind: "congestion",
+            severity: 0.4,
+            scaleMultiplier: 1.03,
+            surfacePattern: "edematous",
+            mechanism: {
+              fa: "احتقان خفیف و ادم مخاط معده در پی افزایش فشار وریدی معدی.",
+              en: "Mild gastric mucosal congestion and submucosal edema from rising portal venous pressure.",
+            },
+          },
+          3: {
+            kind: "congestion",
+            severity: 0.72,
+            scaleMultiplier: 1.06,
+            surfacePattern: "edematous",
+            mechanism: {
+              fa: "گاستروپاتی هیپرتانسیو پورت: ادم و پرخونی منتشر مخاط معده با خطر خونریزی مزمن گوارشی.",
+              en: "Portal hypertensive gastropathy: diffuse mucosal edema and congestion causing chronic GI ooze.",
+            },
+          },
+        },
+      },
+      {
+        fa: "کلیه‌ها (سندرم هپاتورنال)",
+        en: "Kidneys (Hepatorenal Syndrome)",
+        male: ["kidney_l", "kidney_r"],
+        female: ["fibrous_capsule_of_kidney_l", "fibrous_capsule_of_kidney_r"],
+        role: "systemic",
+        byStage: {
+          3: {
+            kind: "ischemia",
+            severity: 0.7,
+            scaleMultiplier: 0.96,
+            mechanism: {
+              fa: "گشادی شدید عروق اسپلانکنیک ← افت حجم مؤثر شریانی و انقباض شدید عروق قشر کلیه (سندرم هپاتورنال).",
+              en: "Splanchnic arterial vasodilation → effective arterial hypovolemia and severe renal cortical vasoconstriction (HRS).",
+            },
+          },
+        },
+      },
+    ],
     linkedMicroAnatomy: "hepatic_lobule",
-    aliases: ["سیروز", "فیبروز کبد", "نارسایی کبد", "کبد چرب", "cirrhosis", "liver fibrosis"],
-    source: "Harrison's 21st Ed, Ch 339 / Robbins Ch 18",
+    aliases: ["سیروز", "فیبروز کبد", "نارسایی کبد", "کبد چرب", "cirrhosis", "liver fibrosis", "portal hypertension", "اسپلنومگالی"],
+    source: "Harrison's 21st Ed, Ch 339 / Robbins & Cotran 10th Ed, Ch 18",
     sites: [
       {
         fa: "کبد",
         en: "Liver",
-        male: ["liver"],
+        male: ["liver", "posterior_segment_of_liver_i"],
         female: ["bare_area_of_liver", "diaphragmatic_surface_of_liver"],
+      },
+      {
+        fa: "ورید پورت کبدی",
+        en: "Hepatic portal vein",
+        male: ["hepatic_portal_vein"],
+        female: ["hepatic_portal_vein", "right_branch_of_hepatic_portal_vein", "left_branch_of_hepatic_portal_vein"],
+      },
+      {
+        fa: "طحال",
+        en: "Spleen",
+        male: ["spleen"],
+        female: ["diaphragmatic_surface_of_spleen", "hilum_of_spleen"],
+      },
+      {
+        fa: "مری و ورید آزیگوس",
+        en: "Esophagus & Azygos vein",
+        male: ["oesophagus", "azygos_vein"],
+        female: [],
+      },
+      {
+        fa: "معده و کلیه‌ها (مراحل پیشرفته)",
+        en: "Stomach & Kidneys (advanced)",
+        male: ["stomach", "kidney_l", "kidney_r"],
+        female: ["fibrous_capsule_of_kidney_l", "fibrous_capsule_of_kidney_r"],
       },
     ],
   },
@@ -1097,6 +1402,23 @@ export const diseases: Disease[] = [
       fa: "درد مبهم و مزمن لگنی، بی‌نظمی قاعدگی، خطر تورشن (پیچ‌خوردگی حاد تخمدان و ایسکمی انفارکتی) و پارگی ناگهانی همراه با هموپریتونئوم.",
       en: "Chronic pelvic dull ache, menstrual irregularities, high risk of acute ovarian torsion/ischemia, or rupture.",
     },
+    symptoms: {
+      fa: ["درد یک‌طرفه لگن یا احساس سنگینی", "بی‌نظمی قاعدگی یا دیس‌پارونی", "در تورشن: درد ناگهانی شدید همراه با تهوع و استفراغ"],
+      en: ["Unilateral pelvic ache or fullness", "Menstrual irregularity or dyspareunia", "Torsion: sudden severe pain with nausea/vomiting"],
+    },
+    regionalEffects: {
+      fa: "بزرگی کیست تخمدان ← پیچ‌خوردگی حول رباط آویزان‌کننده تخمدان ← قطع جریان وریدی و شریانی.",
+      en: "Adnexal mass enlargement → twisting around infundibulopelvic ligament → vascular compromise.",
+    },
+    diagnosticCriteria: {
+      fa: "سونوگرافی ترانس‌واژینال لگن همراه با داپلر رنگی عروق تخمدان + آزمایش β-hCG و CA-125 (در یائسگی).",
+      en: "Transvaginal pelvic ultrasound with color Doppler + pregnancy test (β-hCG) & CA-125 when indicated.",
+    },
+    redFlags: {
+      fa: "درد ناگهانی حاد لگن + کاهش جریان داپلر تخمدان ← تورشن تخمدان (لاپاراسکوپی اورژانسی برای حفظ تخمدان).",
+      en: "Sudden severe adnexal pain + absent Doppler flow → Ovarian Torsion (emergent detorsion laparoscopy).",
+    },
+    pathologyVisual: { kind: "hypertrophy", severity: 0.78 },
     aliases: ["کیست تخمدان", "تخمدان", "پیچ خوردگی تخمدان", "تومور تخمدان", "ovary", "ovarian cyst"],
     source: "Robbins & Cotran 10th Ed, Ch 22",
     sites: [
@@ -1120,6 +1442,19 @@ export const diseases: Disease[] = [
       fa: "خونریزی‌های شدید و طولانی‌مدت قاعدگی (منوراژی)، آنمی فقر آهن، احساس فشار و سنگینی لگنی، تکرر ادرار ناشی از فشار به مثانه.",
       en: "Severe menorrhagia, secondary iron-deficiency anemia, bulk pelvic pressure symptoms, and urinary frequency.",
     },
+    symptoms: {
+      fa: ["خونریزی شدید و طولانی قاعدگی (منوراژی)", "احساس فشار لگنی و تکرر ادرار", "خستگی ناشی از کم‌خونی فقر آهن"],
+      en: ["Heavy or prolonged menstrual bleeding", "Pelvic pressure & urinary frequency", "Fatigue from iron-deficiency anemia"],
+    },
+    regionalEffects: {
+      fa: "توده‌های میومتر در فوندوس و جسم رحم ← تغییر شکل حفره اندومتر و فشار قدامی روی مثانه.",
+      en: "Submucosal/intramural uterine masses → endometrial cavity distortion & anterior bladder compression.",
+    },
+    diagnosticCriteria: {
+      fa: "معاینه لگنی (رحم بزرگ و نامنظم) + سونوگرافی ترانس‌واژینال یا MRI لگن (طبقه‌بندی FIGO).",
+      en: "Bimanual exam + Transvaginal Ultrasound / Pelvic MRI (FIGO subclassification).",
+    },
+    pathologyVisual: { kind: "hypertrophy", severity: 0.74 },
     aliases: ["فیبروم", "میوم", "رحم", "خونریزی رحم", "uterus", "fibroid", "leiomyoma"],
     source: "Harrison's 21st Ed, Ch 392",
     sites: [
@@ -1143,6 +1478,23 @@ export const diseases: Disease[] = [
       fa: "فرسایش جدار نازک لوله رحمی توسط تروفوبلاست، پارگی حاد، خونریزی وسیع داخل صفاقی، شوک هیپوولمیک و تهدید جانی مادر.",
       en: "Tubal rupture, catastrophic intraperitoneal hemorrhage, hypovolemic hemorrhagic shock, and high maternal mortality.",
     },
+    symptoms: {
+      fa: ["سه‌گانه کلاسیک: تأخیر قاعدگی (آمنوره)", "لکه‌بینی یا خونریزی واژینال", "درد یک‌طرفه تیز زیر شکم و لگن"],
+      en: ["Classic triad: Amenorrhea", "Vaginal spotting/bleeding", "Unilateral lower abdominal/pelvic pain"],
+    },
+    regionalEffects: {
+      fa: "اتساع و پارگی آمپول لوله فالوپ ← هموپریتوئن حاد، تحریک دیافراگم (درد شانه) و حساسیت حرکت سرویکس.",
+      en: "Ampullary tubal rupture → hemoperitoneum, cervical motion tenderness & referred shoulder pain.",
+    },
+    diagnosticCriteria: {
+      fa: "β-hCG سرم مثبت بدون ساک حاملگی داخل رحمی در سونوگرافی ترانس‌واژینال (بالاتر از Discriminatory Zone).",
+      en: "Positive quantitative β-hCG with empty uterine cavity & adnexal mass on Transvaginal Ultrasound.",
+    },
+    redFlags: {
+      fa: "افت فشار خون، تاکی‌کاردی، سنکوپ و شکم حاد در بیمار با β-hCG مثبت ← پارگی اکتوپیک (جراحی اورژانسی فوری).",
+      en: "Hypotension, syncope & peritoneal signs with positive β-hCG → Ruptured ectopic (emergent laparoscopy/laparotomy).",
+    },
+    pathologyVisual: { kind: "hemorrhage", severity: 0.96 },
     aliases: ["بارداری خارج رحمی", "لوله فالوپ", "اکتوپیک", "ectopic", "fallopian"],
     source: "Robbins & Cotran 10th Ed, Ch 22",
     sites: [
@@ -1204,7 +1556,7 @@ export const diseases: Disease[] = [
         fa: "وریدهای عمقی فمورال و ایلیاک",
         en: "Femoral & iliac deep veins",
         male: ["femoral_vein_l", "femoral_vein_r", "common_iliac_vein_l", "common_iliac_vein_r"],
-        female: [],
+        female: ["common_iliac_vein_l", "common_iliac_vein_r"],
       },
       {
         fa: "لوب‌های تحتانی ریه",
@@ -1339,7 +1691,7 @@ export const diseases: Disease[] = [
         fa: "آئورت صعودی، توراسیک و شکمی",
         en: "Ascending, thoracic & abdominal aorta",
         male: ["ascending_aorta", "thoracic_aorta", "abdominal_aorta"],
-        female: [],
+        female: ["descending_aorta_upper", "descending_aorta_lower"],
       },
     ],
   },
@@ -1651,7 +2003,7 @@ export const diseases: Disease[] = [
         fa: "کیسه صفرا و مجرای صفراوی",
         en: "Gallbladder & bile duct",
         male: ["gallbladder", "bile_duct"],
-        female: [],
+        female: ["gallbladder", "bile_duct"],
       },
     ],
   },
@@ -1691,7 +2043,7 @@ export const diseases: Disease[] = [
         fa: "روده باریک (ژژنوم)",
         en: "Small intestine (jejunum)",
         male: ["jejunum"],
-        female: [],
+        female: ["jejunum"],
       },
     ],
   },
@@ -1818,7 +2170,7 @@ export const diseases: Disease[] = [
         fa: "طحال",
         en: "Spleen",
         male: ["spleen"],
-        female: [],
+        female: ["diaphragmatic_surface_of_spleen", "hilum_of_spleen"],
       },
     ],
   },
@@ -1900,6 +2252,15 @@ export const diseases: Disease[] = [
   },
 ];
 
+// Hydrate every catalog disease with its textbook-grounded 3-stage multi-organ pathology profile
+for (const entry of diseases) {
+  const profile = STAGED_PATHOLOGY_PROFILES[entry.id];
+  if (profile) {
+    if (!entry.stages) entry.stages = profile.stages;
+    if (!entry.organEffects) entry.organEffects = profile.organEffects;
+  }
+}
+
 const CATEGORY_DEFAULT_PATHOLOGY: Record<Disease["category"], PathologyVisualKind> = {
   cardiovascular: "ischemia",
   respiratory: "inflammation",
@@ -1910,6 +2271,21 @@ const CATEGORY_DEFAULT_PATHOLOGY: Record<Disease["category"], PathologyVisualKin
   skeletal: "fibrosis",
   reproductive: "hypertrophy",
 };
+
+export const DEFAULT_CLINICAL_REVIEW = {
+  lastReviewed: "2026-11",
+  reviewedBy: "HOOMAAN Clinical Editorial Board",
+} as const;
+
+export function resolveDiseaseReviewMeta(d: Disease): {
+  lastReviewed: string;
+  reviewedBy: string;
+} {
+  return {
+    lastReviewed: d.lastReviewed ?? DEFAULT_CLINICAL_REVIEW.lastReviewed,
+    reviewedBy: d.reviewedBy ?? DEFAULT_CLINICAL_REVIEW.reviewedBy,
+  };
+}
 
 /**
  * Resolves the 3D pathology visual effect and optional cardiac rhythm for any Disease entry.
@@ -1924,6 +2300,62 @@ export function getDiseasePathologySpec(d: Disease): {
     kind: CATEGORY_DEFAULT_PATHOLOGY[d.category],
     severity: 0.78,
   };
+}
+
+/**
+ * Resolves per-organ 3D pathology effects for a disease at a given clinical stage (1..3).
+ * Uses structured `organEffects` when defined (e.g., staged multi-organ cascades like cirrhosis),
+ * falling back to uniform `sites` + `getDiseasePathologySpec` for legacy entries.
+ */
+export function resolveDiseaseOrganEffects(
+  d: Disease,
+  model: GenderModel,
+  stage: DiseaseStage,
+  organs: Record<string, ManifestOrgan>,
+): ResolvedOrganPathology[] {
+  if (d.organEffects && d.organEffects.length > 0) {
+    const resolved: ResolvedOrganPathology[] = [];
+    const seen = new Set<string>();
+    for (const effect of d.organEffects) {
+      const stageSpec = effect.byStage[stage];
+      if (!stageSpec) continue;
+      for (const organId of effect[model] ?? []) {
+        if (!organs[organId] || seen.has(organId)) continue;
+        seen.add(organId);
+        resolved.push({
+          organId,
+          labelFa: effect.fa,
+          labelEn: effect.en,
+          kind: stageSpec.kind,
+          severity: stageSpec.severity,
+          ...(stageSpec.scaleMultiplier !== undefined ? { scaleMultiplier: stageSpec.scaleMultiplier } : {}),
+          ...(stageSpec.surfacePattern !== undefined ? { surfacePattern: stageSpec.surfacePattern } : {}),
+          role: effect.role,
+          mechanismFa: stageSpec.mechanism.fa,
+          mechanismEn: stageSpec.mechanism.en,
+        });
+      }
+    }
+    return resolved;
+  }
+
+  const spec = getDiseasePathologySpec(d);
+  const resolved: ResolvedOrganPathology[] = [];
+  const seen = new Set<string>();
+  for (const site of d.sites) {
+    for (const organId of site[model] ?? []) {
+      if (!organs[organId] || seen.has(organId)) continue;
+      seen.add(organId);
+      resolved.push({
+        organId,
+        labelFa: site.fa,
+        labelEn: site.en,
+        kind: spec.kind,
+        severity: spec.severity,
+      });
+    }
+  }
+  return resolved;
 }
 
 /**
@@ -1966,7 +2398,11 @@ export function diseasesForStructure(id: string, model: "male" | "female"): Dise
   const cleanId = id.trim().toLowerCase();
   if (!cleanId) return [];
 
-  return diseases.filter((d) =>
-    d.sites.some((site) => site[model].some((mappedId) => mappedId.toLowerCase() === cleanId)),
+  return diseases.filter(
+    (d) =>
+      d.sites.some((site) => site[model].some((mappedId) => mappedId.toLowerCase() === cleanId)) ||
+      (d.organEffects ?? []).some((eff) =>
+        eff[model].some((mappedId) => mappedId.toLowerCase() === cleanId),
+      ),
   );
 }

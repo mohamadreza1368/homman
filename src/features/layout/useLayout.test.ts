@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { CHAT_LIMITS, TREE_LIMITS, clamp, useLayout } from "./useLayout";
 
-const STORAGE_KEY = "hoomaan.layout.v1";
+const STORAGE_KEY = "hoomaan.layout.v2";
 
 beforeEach(() => localStorage.clear());
 
@@ -23,8 +23,6 @@ describe("useLayout", () => {
   });
 
   it("refuses to shrink a panel past its minimum", () => {
-    // Without this a fast drag would collapse a panel to nothing, and there
-    // would be no handle left to drag it back out with.
     const { result } = renderHook(() => useLayout());
     act(() => result.current.setChatWidth(20));
     expect(result.current.layout.chatWidth).toBe(CHAT_LIMITS.min);
@@ -40,6 +38,8 @@ describe("useLayout", () => {
     const { result } = renderHook(() => useLayout());
     act(() => result.current.toggleTree());
     expect(result.current.layout.treeCollapsed).toBe(true);
+    expect(result.current.layout.chatCollapsed).toBe(true);
+    act(() => result.current.toggleChat());
     expect(result.current.layout.chatCollapsed).toBe(false);
   });
 
@@ -58,8 +58,6 @@ describe("useLayout", () => {
   });
 
   it("clamps a persisted width that is now out of range", () => {
-    // A layout saved by an older build with different limits must not restore
-    // a panel wider than the window, leaving no viewport at all.
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ treeWidth: 4000, chatWidth: 10 }));
     const { result } = renderHook(() => useLayout());
     expect(result.current.layout.treeWidth).toBe(TREE_LIMITS.max);
@@ -80,15 +78,12 @@ describe("useLayout", () => {
     });
     act(() => result.current.reset());
     expect(result.current.layout.treeWidth).toBe(TREE_LIMITS.default);
-    expect(result.current.layout.chatCollapsed).toBe(false);
+    expect(result.current.layout.chatCollapsed).toBe(true);
   });
 });
 
 describe("repeated adjustments", () => {
   it("accumulates several keyboard steps rather than collapsing them", () => {
-    // Arrow keys fire faster than React re-renders. With absolute updates every
-    // press in a frame reads the same rendered width and they all land on the
-    // same target — five presses moved one step.
     const { result } = renderHook(() => useLayout());
     const start = result.current.layout.treeWidth;
     act(() => {

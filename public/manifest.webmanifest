@@ -1,0 +1,17 @@
+{
+  "name": "HOOMAAN — اطلس سه‌بعدی آناتومی و پاتولوژی",
+  "short_name": "HOOMAAN",
+  "description": "Interactive 3D Human Anatomy & Clinical Pathology Atlas",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}

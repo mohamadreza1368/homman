@@ -2,8 +2,8 @@ import * as THREE from "three";
 import type { AnatomicalSystem } from "@/lib/schemas";
 
 export const SYSTEM_COLOURS: Record<AnatomicalSystem, string> = Object.freeze({
-  skeletal: "#e2d8c3",
-  articular: "#bfcbd1",
+  skeletal: "#d8cbb2",
+  articular: "#b8c6ce",
   muscular: "#9e3f45",
   cardiovascular: "#b0484a",
   nervous: "#ddd08a",
@@ -55,6 +55,12 @@ interface ClassificationRule {
 }
 
 const TISSUE_RULES: readonly ClassificationRule[] = Object.freeze([
+  {
+    id: "serosa",
+    label: "Serous membrane",
+    test: /\b(peritoneum|peritonei|peritoneal|pleura|pleurae|pleural|pericardium|pericardii|omentum|mesenterium|mesentery|mesocolon)\b/i,
+    colour: "#d9c6b0",
+  },
   {
     id: "connective",
     label: "Tendon & fascia",
@@ -299,6 +305,7 @@ const OPACITY_SPECIAL_CASES: Record<string, number> = {
   "ocular-clear": 0.18,
   "ocular-interior": 0.55,
   connective: 0.42,
+  serosa: 0.2,
 };
 
 export function tissueOpacity(organ: Tissue): number {

@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CaseFile } from "@/lib/studyDb";
 import { useBreathStore } from "@/stores/breathStore";
@@ -53,6 +53,8 @@ describe("parseClinicalVitals", () => {
   });
 });
 
+afterEach(cleanup);
+
 describe("ClinicalVitalsHUD component", () => {
   it("renders compact vitals strip", () => {
     render(<ClinicalVitalsHUD patient={samplePatient} compact />);
@@ -87,6 +89,8 @@ describe("ClinicalVitalsHUD component", () => {
     expect(screen.getByText("مانیتور علائم حیاتی بیمار")).toBeDefined();
     expect(screen.getByText("فشار خون")).toBeDefined();
     expect(screen.getByText("تعداد تنفس")).toBeDefined();
-    useInterfaceLanguage.setState({ language: "en" });
+    act(() => {
+      useInterfaceLanguage.setState({ language: "en" });
+    });
   });
 });

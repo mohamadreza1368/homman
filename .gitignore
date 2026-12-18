@@ -72,3 +72,5 @@ books/
 frontend/
 
 vendor_refs/
+
+.claude/

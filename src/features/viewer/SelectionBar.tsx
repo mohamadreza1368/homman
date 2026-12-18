@@ -1,26 +1,34 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useMemo } from "react";
+import { EyeOff, Focus, MessageSquare, RotateCcw, Sparkles, Stethoscope, X } from "lucide-react";
 
+import { diseasesForStructure } from "@/features/diseases/catalog";
+import { PERSIAN_SYSTEM_NAMES } from "@/features/tree/treeConstants";
 import { useInterfaceLanguage } from "@/stores/interfaceLanguage";
+import { useNavigationStore } from "@/stores/navigationStore";
 import { organLabel, organSubtitle, useSceneStore } from "@/stores/sceneStore";
+import { SYSTEM_COLOURS } from "./palette";
 import { viewportKey } from "./viewportKeys";
 
 /**
- * Bottom-docked floating action bar displayed whenever organs are actively selected
- * or hidden in the viewport. Provides immediate keyboard shortcuts and mouse actions
- * to isolate, hide, restore, or clear selections.
+ * Contextual floating structure card displayed only when anatomical structures
+ * are actively selected (or when hidden structures can be restored).
+ * Mirrors Easy Anat's clean progressive-disclosure structure card while using HOOMAAN's teal/slate palette.
  */
 export function SelectionBar() {
-  const isPersian = useInterfaceLanguage((state) => state.language === "fa");
+  const fa = useInterfaceLanguage((state) => state.language === "fa");
   const selectedIds = useSceneStore((state) => state.selectedOrganIds);
   const hiddenIds = useSceneStore((state) => state.hiddenOrganIds);
   const catalog = useSceneStore((state) => state.organs);
+  const genderModel = useSceneStore((state) => state.genderModel);
   const isolateCurrent = useSceneStore((state) => state.isolateSelection);
+  const xraySelection = useSceneStore((state) => state.xraySelection);
+  const xrayOrganIds = useSceneStore((state) => state.xrayOrganIds);
   const hideCurrent = useSceneStore((state) => state.hideSelection);
   const clearCurrent = useSceneStore((state) => state.clearSelection);
   const restoreHidden = useSceneStore((state) => state.unhideAll);
   const setHoveredId = useSceneStore((state) => state.setHovered);
+  const openDiseasesForSelection = useNavigationStore((s) => s.openDiseasesForSelection);
 
-  // Keyboard shortcut listener for active selection management
   useEffect(() => {
     const handleKeyShortcut = (event: KeyboardEvent) => {
       const code = viewportKey(event);
@@ -56,92 +64,171 @@ export function SelectionBar() {
     .map((id) => catalog[id])
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
 
+  const relatedDiseaseCount = useMemo(() => {
+    if (selectedIds.length === 0) return 0;
+    return new Set(
+      selectedIds.flatMap((id) => diseasesForStructure(id, genderModel).map((d) => d.id)),
+    ).size;
+  }, [selectedIds, genderModel]);
+
   if (activeOrgans.length === 0 && hiddenIds.length === 0) {
     return null;
   }
 
-  const recentSelections = activeOrgans.slice(-3);
+  const primaryOrgan = activeOrgans[activeOrgans.length - 1];
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-16 flex justify-center">
-      <nav
-        aria-label={isPersian ? "مدیریت انتخاب‌ها" : "Selection controls"}
-        className="pointer-events-auto flex max-w-[85%] items-center gap-2 rounded-full border border-teal-500/30 bg-slate-900/90 px-3.5 py-1.5 shadow-2xl backdrop-blur-xl ring-1 ring-white/10"
-      >
-        {activeOrgans.length > 0 && (
-          <>
-            <span className="shrink-0 rounded-full bg-slate-700/60 px-2 py-0.5 text-[10px] font-semibold text-slate-200">
-              {isPersian
-                ? `${activeOrgans.length} انتخاب‌شده`
-                : `${activeOrgans.length} selected`}
-            </span>
-
-            <div className="flex min-w-0 items-center gap-1">
-              {recentSelections.map((organ) => (
+    <div className="pointer-events-none absolute inset-x-0 bottom-11 z-20 flex flex-col items-center gap-1.5 px-3">
+      {activeOrgans.length > 0 && primaryOrgan && (
+        <aside
+          dir={fa ? "rtl" : "ltr"}
+          aria-label={fa ? "کارت ساختار انتخاب‌شده" : "Selected structure card"}
+          onMouseEnter={() => setHoveredId(primaryOrgan.organ_id)}
+          onMouseLeave={() => setHoveredId(null)}
+          className="pointer-events-auto w-full max-w-md rounded-2xl border border-teal-500/35 bg-slate-950/92 px-3.5 py-2.5 shadow-2xl backdrop-blur-2xl ring-1 ring-white/10"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
                 <span
-                  key={organ.organ_id}
-                  title={organSubtitle(organ)}
-                  onMouseEnter={() => setHoveredId(organ.organ_id)}
-                  onMouseLeave={() => setHoveredId(null)}
-                  className="max-w-44 truncate text-xs italic text-slate-300"
-                >
-                  {organLabel(organ)}
+                  aria-hidden="true"
+                  className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/40"
+                  style={{ backgroundColor: SYSTEM_COLOURS[primaryOrgan.system] }}
+                />
+                <span className="text-[10px] font-medium uppercase tracking-wider text-teal-300/90">
+                  {fa
+                    ? (PERSIAN_SYSTEM_NAMES[primaryOrgan.system] ?? primaryOrgan.system)
+                    : primaryOrgan.system}
                 </span>
-              ))}
+                {activeOrgans.length > 1 && (
+                  <span className="rounded-full bg-teal-500/20 px-1.5 py-0.2 text-[9.5px] font-semibold text-teal-200 ring-1 ring-teal-500/30">
+                    {fa ? `${activeOrgans.length} ساختار` : `${activeOrgans.length} selected`}
+                  </span>
+                )}
+              </div>
+
+              <div className="mt-0.5 truncate text-sm font-semibold text-slate-100">
+                {organLabel(primaryOrgan)}
+              </div>
+              <div className="truncate text-[11px] italic text-slate-400">
+                {organSubtitle(primaryOrgan)}
+              </div>
             </div>
 
-            <ActionButton onClick={isolateCurrent} hotkeyHint="I">
-              {isPersian ? "ایزوله" : "Isolate"}
-            </ActionButton>
-            <ActionButton onClick={hideCurrent} hotkeyHint="H">
-              {isPersian ? "پنهان" : "Hide"}
-            </ActionButton>
-            <ActionButton onClick={clearCurrent} hotkeyHint="C">
-              {isPersian ? "پاک کردن" : "Clear"}
-            </ActionButton>
-          </>
-        )}
+            <button
+              type="button"
+              onClick={clearCurrent}
+              title={fa ? "لغو انتخاب (C)" : "Clear selection (C)"}
+              aria-label={fa ? "بستن کارت ساختار" : "Close structure card"}
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-800 hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
 
-        {hiddenIds.length > 0 && (
-          <ActionButton onClick={restoreHidden} hotkeyHint="U" variant="amber">
-            {isPersian
-              ? `بازگردانی ${hiddenIds.length} پنهان`
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            <CardActionChip
+              onClick={isolateCurrent}
+              icon={<Focus className="h-3 w-3" />}
+              hotkey="I"
+              variant="teal"
+            >
+              {fa ? "ایزوله" : "Isolate"}
+            </CardActionChip>
+
+            <CardActionChip
+              onClick={xraySelection}
+              icon={<Sparkles className="h-3 w-3 text-cyan-300" />}
+              variant={xrayOrganIds && xrayOrganIds.length > 0 ? "teal" : "slate"}
+            >
+              {fa ? "شفاف‌سازی اطراف" : "X-ray"}
+            </CardActionChip>
+
+            <CardActionChip
+              onClick={hideCurrent}
+              icon={<EyeOff className="h-3 w-3" />}
+              hotkey="H"
+            >
+              {fa ? "پنهان" : "Hide"}
+            </CardActionChip>
+
+            {relatedDiseaseCount > 0 && (
+              <CardActionChip
+                onClick={openDiseasesForSelection}
+                icon={<Stethoscope className="h-3 w-3 text-rose-300" />}
+              >
+                {fa ? `بیماری‌ها (${relatedDiseaseCount})` : `Diseases (${relatedDiseaseCount})`}
+              </CardActionChip>
+            )}
+
+            <CardActionChip
+              onClick={() => {
+                window.dispatchEvent(new CustomEvent("hoomaan:open-chat"));
+                window.dispatchEvent(
+                  new CustomEvent("hoomaan:ask-organ", {
+                    detail: {
+                      label: organLabel(primaryOrgan),
+                      subtitle: organSubtitle(primaryOrgan),
+                    },
+                  }),
+                );
+              }}
+              icon={<MessageSquare className="h-3 w-3 text-cyan-300" />}
+            >
+              {fa ? "پرسش از دستیار" : "Ask AI"}
+            </CardActionChip>
+          </div>
+        </aside>
+      )}
+
+      {hiddenIds.length > 0 && (
+        <button
+          type="button"
+          onClick={restoreHidden}
+          className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-slate-950/90 px-3 py-1 text-[11px] font-medium text-amber-200 shadow-xl backdrop-blur-xl transition hover:border-amber-400 hover:bg-amber-950/50"
+        >
+          <RotateCcw className="h-3 w-3" />
+          <span>
+            {fa
+              ? `بازگردانی ${hiddenIds.length} ساختار پنهان`
               : `Restore ${hiddenIds.length} hidden`}
-          </ActionButton>
-        )}
-      </nav>
+          </span>
+          <kbd className="rounded bg-slate-800 px-1 text-[9px] text-slate-400">U</kbd>
+        </button>
+      )}
     </div>
   );
 }
 
-interface ActionButtonProps {
-  children: ReactNode;
-  onClick: () => void;
-  hotkeyHint?: string;
-  variant?: "slate" | "amber";
-}
-
-function ActionButton({
+function CardActionChip({
   children,
   onClick,
-  hotkeyHint,
+  icon,
+  hotkey,
   variant = "slate",
-}: ActionButtonProps) {
-  const themeClasses =
-    variant === "amber"
-      ? "border-amber-700/60 text-amber-300 hover:border-amber-500"
-      : "border-slate-700 text-slate-300 hover:border-sky-600 hover:text-sky-200";
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  icon?: React.ReactNode;
+  hotkey?: string;
+  variant?: "slate" | "teal";
+}) {
+  const styles =
+    variant === "teal"
+      ? "border-teal-500/45 bg-teal-500/15 text-teal-100 hover:border-teal-400 hover:bg-teal-500/25"
+      : "border-slate-700/80 bg-slate-900/90 text-slate-200 hover:border-teal-500/45 hover:text-white";
 
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`flex shrink-0 items-center gap-1 rounded border px-2 py-0.5 text-[10px] transition-colors ${themeClasses}`}
+      className={`flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${styles}`}
     >
-      {children}
-      {hotkeyHint && (
-        <kbd className="rounded bg-slate-800 px-1 text-[9px] text-slate-500">
-          {hotkeyHint}
+      {icon}
+      <span>{children}</span>
+      {hotkey && (
+        <kbd className="ms-0.5 rounded bg-slate-800/90 px-1 text-[9px] text-slate-400">
+          {hotkey}
         </kbd>
       )}
     </button>

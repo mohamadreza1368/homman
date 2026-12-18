@@ -93,6 +93,11 @@ const HANDLERS: { [K in SceneCommand["action"]]: CommandReducer<K> } = {
       [cmd.organ_id]: {
         pathology: cmd.pathology,
         severity: cmd.severity,
+        ...(cmd.scale_multiplier !== undefined ? { scaleMultiplier: cmd.scale_multiplier } : {}),
+        ...(cmd.surface_pattern !== undefined ? { surfacePattern: cmd.surface_pattern } : {}),
+        ...(cmd.role !== undefined ? { role: cmd.role } : {}),
+        ...(cmd.mechanism_fa !== undefined ? { mechanismFa: cmd.mechanism_fa } : {}),
+        ...(cmd.mechanism_en !== undefined ? { mechanismEn: cmd.mechanism_en } : {}),
       },
     },
   }),

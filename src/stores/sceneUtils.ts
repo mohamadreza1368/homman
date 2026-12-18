@@ -127,9 +127,12 @@ export function isOrganVisible(
 }
 
 export function organOpacity(
-  state: Pick<SceneViewState, "systemOpacity">,
+  state: Pick<SceneViewState, "systemOpacity"> & { xrayOrganIds?: string[] | null },
   organ: ManifestOrgan,
 ): number {
+  if (state.xrayOrganIds && state.xrayOrganIds.length > 0) {
+    return state.xrayOrganIds.includes(organ.organ_id) ? 1 : 0.14;
+  }
   return state.systemOpacity[organ.system] ?? 1;
 }
 

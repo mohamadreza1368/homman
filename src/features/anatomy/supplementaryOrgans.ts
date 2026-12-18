@@ -203,7 +203,7 @@ export function buildSupplementaryOrganGeometry(
       ileocecalEnd,
     ];
     const curve = new THREE.CatmullRomCurve3(pts);
-    return buildSculptedTube(curve, 110, 14, (u) => {
+    return buildSculptedTube(curve, 160, 28, (u) => {
       // Subtle peristaltic/circular fold ripples matching real small intestine
       return 0.0105 * (1 + 0.08 * Math.sin(u * Math.PI * 28));
     });
@@ -226,10 +226,10 @@ export function buildSupplementaryOrganGeometry(
       bottom,
     ]);
 
-    // Sculpted haustra + 3 taeniae coli indentations matching Ascending colon
-    const caecumBody = buildSculptedTube(caecumCurve, 28, 18, (u, theta) => {
-      const haustra = 1 + 0.13 * Math.abs(Math.sin(u * Math.PI * 2.5));
-      const taeniae = 1 - 0.06 * Math.pow(Math.cos(theta * 1.5), 4);
+    // High-subdivision sculpted haustra + 3 taeniae coli indentations matching Ascending colon
+    const caecumBody = buildSculptedTube(caecumCurve, 64, 36, (u, theta) => {
+      const haustra = 1 + 0.14 * Math.abs(Math.sin(u * Math.PI * 2.5));
+      const taeniae = 1 - 0.065 * Math.pow(Math.cos(theta * 1.5), 4);
       const dome = u > 0.78 ? Math.cos(((u - 0.78) / 0.22) * (Math.PI / 2) * 0.7) : 1.0;
       return 0.021 * haustra * taeniae * dome;
     });
@@ -242,7 +242,7 @@ export function buildSupplementaryOrganGeometry(
       appStart.clone().add(new THREE.Vector3(0.028, -0.028, -0.016)),
       appStart.clone().add(new THREE.Vector3(0.036, -0.022, -0.022)),
     ]);
-    const appendix = buildSculptedTube(appCurve, 22, 10, (u) => 0.0036 * (1 - 0.2 * u));
+    const appendix = buildSculptedTube(appCurve, 48, 22, (u) => 0.0036 * (1 - 0.2 * u));
 
     const merged = mergeGeometries([caecumBody, appendix], false);
     caecumBody.dispose();
@@ -269,7 +269,7 @@ export function buildSupplementaryOrganGeometry(
       start.clone().add(new THREE.Vector3(0.0, -0.108, -0.006)), // Anal canal
     ];
     const curve = new THREE.CatmullRomCurve3(pts);
-    return buildSculptedTube(curve, 36, 16, (u) => {
+    return buildSculptedTube(curve, 72, 32, (u) => {
       // Rectal ampulla dilation around u = 0.55..0.72, tapering cleanly into anal canal
       if (u < 0.75) {
         const ampulla = Math.sin((u / 0.75) * Math.PI) * 0.005;
@@ -308,7 +308,7 @@ export function buildSupplementaryOrganGeometry(
       venousAngle,
     ]);
 
-    return buildSculptedTube(curve, 48, 10, (u) => {
+    return buildSculptedTube(curve, 96, 22, (u) => {
       // Fusiform cisterna chyli at base (u < 0.14), then delicate beaded valvular duct (~1.4mm)
       if (u < 0.14) {
         return 0.0015 + 0.0022 * Math.sin((u / 0.14) * Math.PI);
@@ -332,11 +332,26 @@ export function buildSupplementaryOrganGeometry(
     const arytenoidL = larynxCenter.clone().add(new THREE.Vector3(0.0045, 0, -0.007));
     const arytenoidR = larynxCenter.clone().add(new THREE.Vector3(-0.0045, 0, -0.007));
 
-    const leftCurve = new THREE.CatmullRomCurve3([antCommissure, arytenoidL]);
-    const rightCurve = new THREE.CatmullRomCurve3([antCommissure, arytenoidR]);
+    const leftCurve = new THREE.CatmullRomCurve3([
+      antCommissure,
+      antCommissure.clone().lerp(arytenoidL, 0.5).add(new THREE.Vector3(0.0005, 0, 0)),
+      arytenoidL,
+    ]);
+    const rightCurve = new THREE.CatmullRomCurve3([
+      antCommissure,
+      antCommissure.clone().lerp(arytenoidR, 0.5).add(new THREE.Vector3(-0.0005, 0, 0)),
+      arytenoidR,
+    ]);
 
-    const leftFold = buildSculptedTube(leftCurve, 10, 8, () => 0.0018);
-    const rightFold = buildSculptedTube(rightCurve, 10, 8, () => 0.0018);
+    const foldProfile = (u: number, theta: number) => {
+      // Wedge-shaped glottic mucosal fold profile thicker laterally, tapered medially
+      const longitudinal = 0.85 + 0.25 * Math.sin(u * Math.PI);
+      const elliptical = 1 + 0.28 * Math.cos(theta * 2);
+      return 0.00175 * longitudinal * elliptical;
+    };
+
+    const leftFold = buildSculptedTube(leftCurve, 32, 20, foldProfile);
+    const rightFold = buildSculptedTube(rightCurve, 32, 20, foldProfile);
 
     const merged = mergeGeometries([leftFold, rightFold], false);
     leftFold.dispose();

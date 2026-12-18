@@ -49,6 +49,11 @@ export const commandVariants = [
     organ_id: textId,
     pathology: textId,
     severity: z.number().min(0).max(1),
+    scale_multiplier: z.number().min(0.4).max(2.0).optional(),
+    surface_pattern: z.enum(["smooth", "nodular", "granular", "edematous", "calcified"]).optional(),
+    role: z.enum(["primary", "secondary_hemodynamic", "secondary_mechanical", "systemic"]).optional(),
+    mechanism_fa: z.string().min(1).optional(),
+    mechanism_en: z.string().min(1).optional(),
   }),
   z.object({
     action: z.literal("clear_pathology_overlays"),

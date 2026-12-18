@@ -1,225 +1,194 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { ArrowLeft, ArrowRight, X } from "lucide-react";
 
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AnatomyTree } from "@/features/tree/AnatomyTree";
-import { ViewControls } from "@/features/viewer/ViewControls";
-import { StorageNotice } from "./StorageNotice";
-import { APP_VERSION_LABEL } from "@/lib/appVersion";
-import { useStudyStore } from "@/stores/studyStore";
+import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { useInterfaceLanguage } from "@/stores/interfaceLanguage";
-import { useNavigationStore } from "@/stores/navigationStore";
-import { BrandLogo } from "@/components/BrandLogo";
+import { useNavigationStore, type LeftPanelTab } from "@/stores/navigationStore";
+import { StorageNotice } from "./StorageNotice";
 
-const LazyStatusWindow = lazy(() =>
+const LazyStatusWindow = lazyWithRetry(() =>
   import("@/features/help/StatusWindow").then((m) => ({ default: m.StatusWindow })),
 );
-const LazyClinicalAtlasHub = lazy(() =>
+const LazyClinicalAtlasHub = lazyWithRetry(() =>
   import("@/features/anatomy/ClinicalAtlasHub").then((m) => ({ default: m.ClinicalAtlasHub })),
 );
-const LazyDiseasePanel = lazy(() =>
+const LazyDiseasePanel = lazyWithRetry(() =>
   import("@/features/diseases/DiseasePanel").then((m) => ({ default: m.DiseasePanel })),
 );
-const LazyStructureEducation = lazy(() =>
+const LazyStructureEducation = lazyWithRetry(() =>
   import("@/features/anatomy/StructureEducation").then((m) => ({ default: m.StructureEducation })),
 );
-const LazyHeartLearningPath = lazy(() =>
+const LazyHeartLearningPath = lazyWithRetry(() =>
   import("@/features/anatomy/HeartLearningPath").then((m) => ({ default: m.HeartLearningPath })),
 );
-const LazyAnatomyQuiz = lazy(() =>
+const LazyAnatomyQuiz = lazyWithRetry(() =>
   import("@/features/anatomy/AnatomyQuiz").then((m) => ({ default: m.AnatomyQuiz })),
 );
-const LazyStudyPanel = lazy(() =>
+const LazyStudyPanel = lazyWithRetry(() =>
   import("@/features/study/StudyPanel").then((m) => ({ default: m.StudyPanel })),
 );
-const LazyUsagePanel = lazy(() =>
+const LazyUsagePanel = lazyWithRetry(() =>
   import("@/features/usage/UsagePanel").then((m) => ({ default: m.UsagePanel })),
 );
 
+const MODULE_HEADERS: Record<Exclude<LeftPanelTab, "atlas">, { fa: string; en: string }> = {
+  diseases: { fa: "اطلس بیماری‌ها", en: "Disease Atlas" },
+  surgical: { fa: "جراحی و فضاهای بالینی", en: "Surgical & Clinical Atlas" },
+  education: { fa: "آموزش و آزمون کالبدشناسی", en: "Learn & Anatomy Quiz" },
+  study: { fa: "دفترچه مطالعه و مرور", en: "Study Notebook" },
+  usage: { fa: "آمار مصرف و سیستم", en: "Usage & Diagnostics" },
+};
+
 /**
- * Primary left sidebar container hosting Anatomy Tree, Disease Knowledgebase, Education,
- * Study Notebook, and Usage Accounting panels.
+ * Floating left card container.
+ * In default "atlas" (Explore) mode, renders a compact auto-height Easy Anat-style
+ * floating Systems & Layers card without duplicate headers, duplicate language toggles,
+ * or 6-tab visual clutter. Secondary modules open cleanly via the top navigation bar.
  */
 export function LeftPanel() {
   const currentTab = useNavigationStore((state) => state.leftPanelTab);
   const setCurrentTab = useNavigationStore((state) => state.setLeftPanelTab);
+  const statusModalOpen = useNavigationStore((state) => state.statusModalOpen);
+  const setStatusModalOpen = useNavigationStore((state) => state.setStatusModalOpen);
+
   const [isQuizActive, setIsQuizActive] = useState(false);
-  const [isStatusVisible, setIsStatusVisible] = useState(false);
   const [visitedTabs, setVisitedTabs] = useState<Record<string, boolean>>({ [currentTab]: true });
 
   useEffect(() => {
     setVisitedTabs((prev) => (prev[currentTab] ? prev : { ...prev, [currentTab]: true }));
   }, [currentTab]);
 
-  const registeredNotesCount = useStudyStore((state) => state.stats?.notes ?? 0);
-  const currentLanguage = useInterfaceLanguage((state) => state.language);
-  const switchLanguage = useInterfaceLanguage((state) => state.setLanguage);
-  const isPersian = currentLanguage === "fa";
+  const isPersian = useInterfaceLanguage((state) => state.language === "fa");
 
   return (
     <div
       dir={isPersian ? "rtl" : "ltr"}
-      className="flex h-full min-h-0 flex-col bg-slate-900/95 backdrop-blur-2xl"
+      className="flex max-h-full min-h-0 flex-1 flex-col bg-slate-950/90 backdrop-blur-2xl"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-teal-900/50 px-4 py-3 sm:py-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <BrandLogo variant="mark-dark" className="h-8 w-8 shrink-0 sm:h-9 sm:w-9" decorative />
-          <div className="min-w-0">
-            <div className="truncate text-sm font-bold tracking-[0.18em] text-white" dir="ltr">
-              HOOMAAN STUDIO
-            </div>
-            <div className="mt-0.5 truncate text-[10px] text-teal-300/80">
-              {isPersian ? "فضای یادگیری بدن انسان" : "Explore the human body"}
-            </div>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => window.dispatchEvent(new CustomEvent("hoomaan:close-tree"))}
-          aria-label={isPersian ? "بستن پنل" : "Close panel"}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-700/70 bg-slate-800/70 text-xs text-slate-300 transition hover:border-teal-400/50 hover:text-white lg:hidden"
-        >
-          ✕
-        </button>
-      </div>
-
-      <div className="flex shrink-0 border-b border-slate-800 bg-slate-950/40 px-1">
-        <PanelTabButton active={currentTab === "atlas"} onClick={() => setCurrentTab("atlas")}>
-          {isPersian ? "اطلس" : "Atlas"}
-        </PanelTabButton>
-        <PanelTabButton active={currentTab === "surgical"} onClick={() => setCurrentTab("surgical")}>
-          {isPersian ? "جراحی" : "Surgical"}
-        </PanelTabButton>
-        <PanelTabButton active={currentTab === "diseases"} onClick={() => setCurrentTab("diseases")}>
-          {isPersian ? "بیماری‌ها" : "Diseases"}
-        </PanelTabButton>
-        <PanelTabButton active={currentTab === "education"} onClick={() => setCurrentTab("education")}>
-          {isPersian ? "آموزش" : "Learn"}
-        </PanelTabButton>
-        <PanelTabButton active={currentTab === "study"} onClick={() => setCurrentTab("study")}>
-          {isPersian ? "مطالعه" : "Study"}
-          {registeredNotesCount > 0 && (
-            <span className="ml-1 rounded-full bg-teal-500/20 px-1.5 py-0.2 text-[9px] text-teal-300 ring-1 ring-teal-500/30">
-              {registeredNotesCount}
-            </span>
-          )}
-        </PanelTabButton>
-        <PanelTabButton active={currentTab === "usage"} onClick={() => setCurrentTab("usage")}>
-          {isPersian ? "مصرف" : "Usage"}
-        </PanelTabButton>
-      </div>
-
-      <div className="flex items-center justify-between border-b border-slate-800/80 bg-slate-950/20 px-3 py-1.5">
-        <button
-          type="button"
-          onClick={() => setIsStatusVisible(true)}
-          className="rounded px-1.5 py-0.5 text-[10px] font-mono text-slate-500 transition hover:bg-slate-800 hover:text-teal-300"
-          title={`HOOMAAN ${APP_VERSION_LABEL} — click for status and log`}
-        >
-          {APP_VERSION_LABEL}
-        </button>
-        <div className="flex items-center gap-1" aria-label="Interface language">
+      {/* Visible compact pill switcher on narrow mobile drawers (<640px); sr-only on desktop where Top Bar hosts navigation */}
+      <nav
+        aria-label={isPersian ? "بخش‌های پنل" : "Panel modules"}
+        className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-slate-800/80 px-2.5 py-2 sm:sr-only"
+      >
+        {(
+          [
+            { id: "atlas", fa: "اطلس", en: "Atlas" },
+            { id: "diseases", fa: "بیماری‌ها", en: "Diseases" },
+            { id: "education", fa: "آموزش", en: "Learn" },
+            { id: "surgical", fa: "جراحی", en: "Surgical" },
+            { id: "study", fa: "مطالعه", en: "Study" },
+            { id: "usage", fa: "مصرف", en: "Usage" },
+          ] as const
+        ).map((item) => (
           <button
+            key={item.id}
             type="button"
-            aria-pressed={isPersian}
-            onClick={() => switchLanguage("fa")}
-            className={`rounded-full px-2 py-0.5 text-[10px] font-medium transition ${
-              isPersian
-                ? "bg-teal-600/90 text-white ring-1 ring-teal-400/40"
-                : "text-slate-400 hover:text-slate-200"
+            onClick={() => setCurrentTab(item.id)}
+            className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+              currentTab === item.id
+                ? "bg-teal-400 text-slate-950"
+                : "bg-slate-900 text-slate-300"
             }`}
           >
-            فارسی
+            {isPersian ? item.fa : item.en}
           </button>
+        ))}
+      </nav>
+
+      {/* Contextual Slim Header ONLY when viewing a secondary module (Diseases, Surgical, Quiz, Study, Usage) */}
+      {currentTab !== "atlas" && (
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800/90 px-3 py-2.5">
           <button
             type="button"
-            aria-pressed={!isPersian}
-            onClick={() => switchLanguage("en")}
-            className={`rounded-full px-2 py-0.5 text-[10px] font-medium transition ${
-              !isPersian
-                ? "bg-teal-600/90 text-white ring-1 ring-teal-400/40"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
+            onClick={() => setCurrentTab("atlas")}
+            className="flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-slate-900/90 px-2.5 py-1 text-[11px] font-medium text-teal-300 transition hover:border-teal-400/60 hover:text-teal-200"
           >
-            English
+            {isPersian ? <ArrowRight className="h-3 w-3" /> : <ArrowLeft className="h-3 w-3" />}
+            <span>{isPersian ? "کاوش" : "Explore"}</span>
+          </button>
+
+          <span className="truncate text-xs font-semibold text-slate-100">
+            {isPersian ? MODULE_HEADERS[currentTab].fa : MODULE_HEADERS[currentTab].en}
+          </span>
+
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent("hoomaan:close-tree"))}
+            aria-label={isPersian ? "بستن پنل" : "Close panel"}
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-800 hover:text-white"
+          >
+            <X className="h-3.5 w-3.5" />
           </button>
         </div>
-      </div>
+      )}
 
-      {isStatusVisible && (
+      {statusModalOpen && (
         <Suspense fallback={null}>
-          <LazyStatusWindow onClose={() => setIsStatusVisible(false)} />
+          <LazyStatusWindow onClose={() => setStatusModalOpen(false)} />
         </Suspense>
       )}
 
-      <div className={`min-h-0 flex-1 ${currentTab === "atlas" ? "" : "hidden"}`}>
+      <div className={`min-h-0 flex-1 overflow-hidden ${currentTab === "atlas" ? "flex flex-col" : "hidden"}`}>
         <AnatomyTree />
       </div>
+
       <div className={`min-h-0 flex-1 overflow-y-auto p-3 ${currentTab === "surgical" ? "" : "hidden"}`}>
         {visitedTabs.surgical && (
-          <Suspense fallback={null}>
-            <LazyClinicalAtlasHub />
-          </Suspense>
+          <ErrorBoundary sectionFa="بخش جراحی و بالینی" sectionEn="Surgical & Clinical Hub">
+            <Suspense fallback={null}>
+              <LazyClinicalAtlasHub />
+            </Suspense>
+          </ErrorBoundary>
         )}
       </div>
-      <div className={`min-h-0 flex-1 ${currentTab === "diseases" ? "" : "hidden"}`}>
+
+      <div className={`min-h-0 flex-1 overflow-hidden ${currentTab === "diseases" ? "flex flex-col" : "hidden"}`}>
         {visitedTabs.diseases && (
-          <Suspense fallback={null}>
-            <LazyDiseasePanel />
-          </Suspense>
+          <ErrorBoundary sectionFa="اطلس بیماری‌ها" sectionEn="Disease Atlas">
+            <Suspense fallback={null}>
+              <LazyDiseasePanel />
+            </Suspense>
+          </ErrorBoundary>
         )}
       </div>
+
       <div className={`min-h-0 flex-1 overflow-y-auto ${currentTab === "education" ? "" : "hidden"}`}>
         {visitedTabs.education && (
-          <Suspense fallback={null}>
-            <div className="space-y-4 p-4">
-              {!isQuizActive && <LazyStructureEducation />}
-              <LazyHeartLearningPath />
-              <LazyAnatomyQuiz onActiveChange={setIsQuizActive} />
-            </div>
-          </Suspense>
+          <ErrorBoundary sectionFa="بخش آموزش و آزمون" sectionEn="Education & Quiz">
+            <Suspense fallback={null}>
+              <div className="space-y-4 p-3.5">
+                {!isQuizActive && <LazyStructureEducation />}
+                <LazyHeartLearningPath />
+                <LazyAnatomyQuiz onActiveChange={setIsQuizActive} />
+              </div>
+            </Suspense>
+          </ErrorBoundary>
         )}
       </div>
-      <div className={`min-h-0 flex-1 ${currentTab === "study" ? "" : "hidden"}`}>
+
+      <div className={`min-h-0 flex-1 overflow-y-auto ${currentTab === "study" ? "" : "hidden"}`}>
         {visitedTabs.study && (
-          <Suspense fallback={null}>
-            <LazyStudyPanel />
-          </Suspense>
+          <ErrorBoundary sectionFa="دفترچه مطالعه" sectionEn="Study Notebook">
+            <Suspense fallback={null}>
+              <LazyStudyPanel />
+            </Suspense>
+          </ErrorBoundary>
         )}
       </div>
-      <div className={`min-h-0 flex-1 ${currentTab === "usage" ? "" : "hidden"}`}>
+
+      <div className={`min-h-0 flex-1 overflow-y-auto ${currentTab === "usage" ? "" : "hidden"}`}>
         {visitedTabs.usage && (
-          <Suspense fallback={null}>
-            <LazyUsagePanel />
-          </Suspense>
+          <ErrorBoundary sectionFa="آمار مصرف" sectionEn="Usage Metrics">
+            <Suspense fallback={null}>
+              <LazyUsagePanel />
+            </Suspense>
+          </ErrorBoundary>
         )}
       </div>
 
       <StorageNotice />
-      <ViewControls />
     </div>
-  );
-}
-
-function PanelTabButton({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`min-w-0 flex-1 border-b-2 px-1 py-3 text-[11px] font-medium transition focus-visible:outline-2 focus-visible:outline-teal-300 ${
-        active
-          ? "border-teal-400 text-teal-100"
-          : "border-transparent text-slate-500 hover:text-slate-300"
-      }`}
-    >
-      {children}
-    </button>
   );
 }

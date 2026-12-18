@@ -13,9 +13,27 @@ import type { BodyTone } from "@/features/viewer/scan";
 import type { SupplyKind } from "@/features/viewer/supply";
 import type { ViewPreferences } from "./viewPreferences";
 
+export type PathologyOrganRole =
+  | "primary"
+  | "secondary_hemodynamic"
+  | "secondary_mechanical"
+  | "systemic";
+
+export type PathologySurfacePattern =
+  | "smooth"
+  | "nodular"
+  | "granular"
+  | "edematous"
+  | "calcified";
+
 export interface PathologyOverlay {
   pathology: string;
   severity: number;
+  scaleMultiplier?: number;
+  surfacePattern?: PathologySurfacePattern;
+  role?: PathologyOrganRole;
+  mechanismFa?: string;
+  mechanismEn?: string;
 }
 
 export interface CrossSection {
@@ -77,6 +95,12 @@ export interface SceneViewState {
   ecgLeadsVisible: boolean;
   clinicalProceduresVisible: boolean;
   liverSegmentsMode: boolean;
+  /** System kept solid by "X-ray context"; null when the mode is off. Explicit state, never inferred. */
+  xrayFocus: AnatomicalSystem | null;
+  /** Specific organ IDs kept solid during organ-level X-ray context; null when inactive. */
+  xrayOrganIds: string[] | null;
+  /** Context systems that X-ray revealed automatically and must hide again when it is turned off. */
+  xrayRevealed: AnatomicalSystem[];
 }
 
 export const initialViewState: SceneViewState = {
@@ -103,6 +127,9 @@ export const initialViewState: SceneViewState = {
   supplyRequest: null,
   supplyResult: null,
   illuminated: [],
+  xrayFocus: null,
+  xrayOrganIds: null,
+  xrayRevealed: [],
 };
 
 export type VisibilityState = Pick<
@@ -171,7 +198,9 @@ export interface SceneStore extends SceneViewState {
   toggleSystem: (system: AnatomicalSystem) => void;
   soloSystem: (system: AnatomicalSystem) => void;
   cycleSystemOpacity: (system: AnatomicalSystem) => void;
+  cycleGroupOpacity: (systems: readonly AnatomicalSystem[]) => void;
   xraySystem: (system: AnatomicalSystem) => void;
+  xraySelection: () => void;
   clearGhosting: () => void;
   glassBody: () => void;
   fitView: () => void;

@@ -21,6 +21,7 @@ import { illuminationGlow } from "./depthStack";
 import { keepsColour } from "./scan";
 import { useExplodeMotion } from "./useExplodeMotion";
 import { OrganMesh } from "./OrganMesh";
+import { enhanceOrganGeometry } from "./meshQualityEngine";
 
 const DRACO_DECODER_LOCAL_PATH = "/draco/";
 
@@ -67,6 +68,7 @@ export function SystemMeshes({
   const caseMarks = useSceneStore((s) => s.caseMarks);
   const hiddenSystems = useSceneStore((s) => s.hiddenSystems);
   const systemOpacity = useSceneStore((s) => s.systemOpacity);
+  const xrayOrganIds = useSceneStore((s) => s.xrayOrganIds);
   const isolatedOrganIds = useSceneStore((s) => s.isolatedOrganIds);
   const halfDissection = useSceneStore((s) => s.halfDissection);
   const dissectionDepth = useSceneStore((s) => s.dissectionDepth);
@@ -128,8 +130,12 @@ export function SystemMeshes({
         nodes[organ.node] ?? nodes[THREE.PropertyBinding.sanitizeNodeName(organ.node)];
       if (gltfNode instanceof THREE.Mesh) {
         gltfNode.updateWorldMatrix(true, false);
+        const enhancedGeom = enhanceOrganGeometry(
+          gltfNode.geometry as THREE.BufferGeometry,
+          organ.system,
+        );
         result.set(organ.organ_id, {
-          geometry: gltfNode.geometry as THREE.BufferGeometry,
+          geometry: enhancedGeom,
           matrix: gltfNode.matrixWorld.clone(),
         });
       } else {
@@ -152,7 +158,10 @@ export function SystemMeshes({
       for (const organ of supplementaryQueue) {
         const geom = buildSupplementaryOrganGeometry(organ.organ_id, tempBoxes, tempCentres);
         if (geom) {
-          result.set(organ.organ_id, { geometry: geom, matrix: identity.clone() });
+          result.set(organ.organ_id, {
+            geometry: enhanceOrganGeometry(geom, organ.system),
+            matrix: identity.clone(),
+          });
         }
       }
     }
@@ -256,7 +265,7 @@ export function SystemMeshes({
           },
           organ,
         )}
-        opacity={organOpacity({ systemOpacity }, organ)}
+        opacity={organOpacity({ systemOpacity, xrayOrganIds }, organ)}
         hovered={hoveredOrganId === organ.organ_id}
         selected={selectedOrganIds.includes(organ.organ_id)}
         overlay={pathologyOverlays[organ.organ_id] ?? caseMarks[organ.organ_id]}

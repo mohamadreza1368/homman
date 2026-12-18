@@ -9,7 +9,6 @@ import { SLICE_PIXELS } from "./axialSlice";
 import { FLOW_PROBE } from "./bloodFlow";
 import { BEATING, HEART_PROBE } from "./heartbeat";
 import { readLocal, writeLocal } from "@/lib/localStore";
-import { OVERLAY_CHIP } from "./overlayChrome";
 
 /**
  * HOOMAAN Diagnostics & Real-time Render Performance Instrumentation.
@@ -184,11 +183,7 @@ export function RenderStatsPanel() {
   }, [isOpen]);
 
   if (!isOpen) {
-    return (
-      <div className={`pointer-events-none select-none ${OVERLAY_CHIP}`}>
-        M · render stats
-      </div>
-    );
+    return null;
   }
 
   return (

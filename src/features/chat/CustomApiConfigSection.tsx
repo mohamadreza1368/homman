@@ -142,6 +142,11 @@ export const CustomApiConfigSection = memo(function CustomApiConfigSection({
           placeholder="sk-..."
           className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-100 outline-none placeholder:text-slate-600 focus:border-teal-500"
         />
+        <p className="mt-1 text-[9.5px] leading-4 text-slate-500">
+          {fa
+            ? "کلید فقط در حافظهٔ نشست فعلی نگه داشته می‌شود و هرگز روی دیسک (localStorage) ذخیره نمی‌شود."
+            : "Stored in active session memory only — never persisted to localStorage."}
+        </p>
       </div>
 
       <div>

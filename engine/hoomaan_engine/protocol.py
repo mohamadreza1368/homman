@@ -215,6 +215,11 @@ class ApplyPathologyOverlay(Strict):
     organ_id: str = Field(min_length=1)
     pathology: str = Field(min_length=1, max_length=120)
     severity: float = Field(ge=0.0, le=1.0)
+    scale_multiplier: float | None = Field(default=None, ge=0.4, le=2.0)
+    surface_pattern: Literal["smooth", "nodular", "granular", "edematous", "calcified"] | None = None
+    role: Literal["primary", "secondary_hemodynamic", "secondary_mechanical", "systemic"] | None = None
+    mechanism_fa: str | None = Field(default=None, min_length=1)
+    mechanism_en: str | None = Field(default=None, min_length=1)
 
 
 class IsolateRegion(Strict):

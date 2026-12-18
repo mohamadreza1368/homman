@@ -14,11 +14,6 @@ const DEV_PORT = 1420;
  * a second place is a version that will disagree with the first one. Five files
  * already carry it and `tools/check-version.mjs` gates them, so this is not a
  * sixth source — it is the first of them, quoted.
- *
- * Baked rather than asked of Tauri at runtime for two reasons: the exported
- * plate draws its footer synchronously onto a canvas, and the interface runs in
- * a plain browser under test where no Tauri API exists. The build stamping the
- * installer is the same build that runs this, so the two cannot drift.
  */
 const APP_VERSION = JSON.parse(
   readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf8"),
@@ -35,25 +30,20 @@ export default defineConfig({
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
-    // Required under pnpm's strict node_modules layout. @react-three/fiber and
-    // @react-three/drei each resolve their own React copy from their own
-    // directory, and two React instances in one app means every hook throws
-    // "Invalid hook call". `three` is deduped for the same reason — two copies
-    // would make `instanceof THREE.Mesh` checks silently fail.
     dedupe: ["react", "react-dom", "three"],
   },
 
-  // Tauri serves the frontend from a dev server in development and from
-  // bundled assets in production. `clearScreen: false` keeps Rust compiler
-  // output visible alongside Vite's.
+  optimizeDeps: {
+    entries: ["index.html"],
+  },
+
   clearScreen: false,
   server: {
     host: "127.0.0.1",
     port: DEV_PORT,
     strictPort: true,
     watch: {
-      // Rust and Python sources are rebuilt by their own toolchains.
-      ignored: ["**/src-tauri/**", "**/engine/**"],
+      ignored: ["**/src-tauri/**", "**/engine/**", "**/vendor_refs/**"],
     },
   },
 
@@ -61,5 +51,31 @@ export default defineConfig({
     // Matches the WebView2 / WKWebView baseline Tauri v2 targets.
     target: "es2022",
     sourcemap: true,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("@react-three")) {
+            return "vendor-r3f";
+          }
+          if (id.includes("/three/") || id.includes("\\three\\") || id.includes("three-stdlib")) {
+            return "vendor-three";
+          }
+          if (
+            id.includes("react-markdown") ||
+            id.includes("remark-") ||
+            id.includes("micromark") ||
+            id.includes("mdast") ||
+            id.includes("unist") ||
+            id.includes("vfile")
+          ) {
+            return "vendor-markdown";
+          }
+          if (id.includes("lucide-react")) {
+            return "vendor-icons";
+          }
+          return undefined;
+        },
+      },
+    },
   },
 });

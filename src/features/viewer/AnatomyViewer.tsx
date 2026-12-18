@@ -1,68 +1,141 @@
 import { AdaptiveDpr, AdaptiveEvents } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import * as THREE from "three";
 
 import { loadManifest } from "@/lib/manifest";
 import type { AnatomyManifest } from "@/lib/schemas";
+import { useInterfaceLanguage } from "@/stores/interfaceLanguage";
+import { useNavigationStore } from "@/stores/navigationStore";
+import { usePhysiologyStore } from "@/stores/physiologyStore";
+import { useScanStore } from "@/stores/scanStore";
 import { organLabel, organSubtitle, useSceneStore } from "@/stores/sceneStore";
 import { useStudyViewsStore } from "@/stores/studyViewsStore";
-import { usePhysiologyStore } from "@/stores/physiologyStore";
 import { readStoredView, sanitiseViewPreferences } from "@/stores/viewPreferences";
 
 import { AnatomyScene } from "./AnatomyScene";
+import { AxialView } from "./AxialView";
 import { backgroundTheme } from "./background";
+import { BreathControls } from "./BreathControls";
 import { ColourLegend } from "./ColourLegend";
 import { consumeClickReport, consumeDepthStackReport } from "./depthStack";
+import { DepthProbe } from "./DepthProbe";
 import {
   beginPress,
   DRAG_SLOP,
   pressTravelled,
   trackPress as beginTrack,
 } from "./dragGuard";
-import { DepthProbe } from "./DepthProbe";
 import { ExplodeBar } from "./ExplodeBar";
+import { HeartControls } from "./HeartControls";
 import { IlluminationBar } from "./IlluminationBar";
 import { IsolationBar } from "./IsolationBar";
 import { FULL_CANVAS, LabelOverlay } from "./LabelOverlay";
-import { RenderProbe, RenderStatsPanel } from "./RenderStats";
-import { AxialView } from "./AxialView";
-import { ScanControls } from "./ScanControls";
-import { HeartControls } from "./HeartControls";
-import { BreathControls } from "./BreathControls";
-import { ScanReadout } from "./ScanReadout";
-import { PointerRouting, StudyViews } from "./StudyViews";
-import { ClosedViews, StudyViewsFrame } from "./StudyViewsFrame";
-import { domRect, mainRect } from "./studyLayout";
-import { StudyViewsToggle } from "./StudyViewsToggle";
 import { LassoSelect } from "./LassoSelect";
 import { PathwayBar } from "./PathwayBar";
+import { RenderProbe, RenderStatsPanel } from "./RenderStats";
+import { ScanControls } from "./ScanControls";
+import { ScanReadout } from "./ScanReadout";
+import { SceneContextBar } from "./SceneContextBar";
+import { SceneToolsPopover } from "./SceneToolsPopover";
 import { SelectionBar } from "./SelectionBar";
+import { SliceViewOverlay } from "./SliceViewOverlay";
 import { StructureMenu, type MenuTarget } from "./StructureMenu";
+import { domRect, mainRect } from "./studyLayout";
+import { PointerRouting, StudyViews } from "./StudyViews";
+import { ClosedViews, StudyViewsFrame } from "./StudyViewsFrame";
 import { useCaseMarks } from "./useCaseMarks";
-import { StudioActionDock } from "./StudioActionDock";
-import { OVERLAY_CHIP, OVERLAY_CHIP_ACTION, OVERLAY_GROUND } from "./overlayChrome";
 
 /**
- * HOOMAAN Top-level Anatomy 3D Viewer Container.
- * Manages manifest retrieval, WebGL Canvas rendering context, multi-angle split views,
- * hover labels, context menus, and UI overlay toolbars.
+ * HOOMAAN Canvas-First 3D Anatomy Viewer Container.
+ * Adopts Easy Anat's clean progressive-disclosure viewport architecture:
+ * full-bleed 3D WebGL canvas, contextual top Scene Layer Bar, Slice View overlay,
+ * conditional physiology/scanner/selection cards, subtle bottom gesture hint,
+ * and a single 40x40 bottom-right Scene Tools button.
  */
 
 function HoverLabel() {
   const hoveredOrganId = useSceneStore((s) => s.hoveredOrganId);
+  const selectedOrganIds = useSceneStore((s) => s.selectedOrganIds);
   const organs = useSceneStore((s) => s.organs);
   const organ = hoveredOrganId ? organs[hoveredOrganId] : undefined;
   if (!organ) return null;
+  if (selectedOrganIds.length > 0 && selectedOrganIds[selectedOrganIds.length - 1] === hoveredOrganId) {
+    return null;
+  }
 
   return (
-    <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 z-20 max-w-[70%] rounded-xl border border-teal-500/30 bg-slate-900/90 px-4 py-2 text-center shadow-2xl backdrop-blur-xl ring-1 ring-white/10">
+    <div className="pointer-events-none absolute bottom-4 left-1/2 z-20 max-w-[70%] -translate-x-1/2 rounded-2xl border border-teal-500/35 bg-slate-950/92 px-4 py-2 text-center shadow-2xl backdrop-blur-2xl ring-1 ring-white/10">
       {organ.path.length > 0 && (
         <div className="truncate text-[10px] text-teal-300/80">
           {organ.path.join(" › ")}
         </div>
       )}
-      <div className="text-sm font-semibold italic text-slate-100">{organLabel(organ)}</div>
-      <div className="text-xs text-slate-300">{organSubtitle(organ)}</div>
+      <div className="text-sm font-semibold text-slate-100">{organLabel(organ)}</div>
+      <div className="text-xs italic text-slate-400">{organSubtitle(organ)}</div>
+    </div>
+  );
+}
+
+function BottomGestureHint() {
+  const fa = useInterfaceLanguage((s) => s.language === "fa");
+  const hoveredOrganId = useSceneStore((s) => s.hoveredOrganId);
+  const selectedCount = useSceneStore((s) => s.selectedOrganIds.length);
+  const isSliceMode = useSceneStore((s) => s.crossSection !== null);
+
+  if (hoveredOrganId || selectedCount > 0) return null;
+
+  return (
+    <div
+      dir={fa ? "rtl" : "ltr"}
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-x-0 bottom-4 z-10 hidden select-none justify-center sm:flex"
+    >
+      <div className="flex items-center gap-3 text-[11px] text-slate-400/80">
+        {isSliceMode ? (
+          <>
+            <span>
+              <kbd className="rounded border border-slate-700/70 bg-slate-900/80 px-1.5 py-0.5 text-[10px] text-slate-300">
+                {fa ? "کلیک" : "click"}
+              </kbd>{" "}
+              {fa ? "انتخاب ساختار" : "name a structure"}
+            </span>
+            <span className="text-slate-600">·</span>
+            <span>
+              <kbd className="rounded border border-slate-700/70 bg-slate-900/80 px-1.5 py-0.5 text-[10px] text-slate-300">
+                ↑ ↓
+              </kbd>{" "}
+              {fa ? "تغییر مقطع" : "move slice"}
+            </span>
+            <span className="text-slate-600">·</span>
+            <span>
+              <kbd className="rounded border border-slate-700/70 bg-slate-900/80 px-1.5 py-0.5 text-[10px] text-slate-300">
+                {fa ? "کشیدن" : "drag"}
+              </kbd>{" "}
+              {fa ? "چرخش" : "rotate"}
+            </span>
+          </>
+        ) : (
+          <>
+            <span>
+              <strong className="font-medium text-slate-300">{fa ? "کشیدن" : "drag"}</strong>{" "}
+              {fa ? "چرخش" : "rotate"}
+            </span>
+            <span className="text-slate-600">·</span>
+            <span>
+              <strong className="font-medium text-slate-300">{fa ? "اسکرول" : "scroll"}</strong>{" "}
+              {fa ? "بزرگ‌نمایی" : "zoom"}
+            </span>
+            <span className="text-slate-600">·</span>
+            <span>
+              <strong className="font-medium text-slate-300">
+                {fa ? "کلیک راست" : "right-click"}
+              </strong>{" "}
+              {fa ? "جابه‌جایی" : "pan"}
+            </span>
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -88,6 +161,8 @@ export function AnatomyViewer({ paused = false }: { paused?: boolean } = {}) {
   const activeViews = useStudyViewsStore((s) => s.active);
   const isMultiViewSplit = studyViewsWanted && (isolatedOrganIds?.length ?? 0) > 0;
   const physiologyActive = usePhysiologyStore((s) => s.active);
+  const scanEnabled = useScanStore((s) => s.enabled);
+  const colourLegendOpen = useNavigationStore((s) => s.colourLegendOpen);
 
   const [manifest, setLocalManifest] = useState<AnatomyManifest | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -163,8 +238,13 @@ export function AnatomyViewer({ paused = false }: { paused?: boolean } = {}) {
     >
       <Canvas
         camera={{ position: [0, 0.2, 2.4], fov: 45, near: 0.05, far: 100 }}
-        dpr={[1, 2]}
-        gl={{ antialias: true }}
+        dpr={[1, 2.5]}
+        gl={{
+          antialias: true,
+          powerPreference: "high-performance",
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 0.96,
+        }}
         performance={{ min: 0.5 }}
         frameloop={paused ? "never" : "always"}
       >
@@ -185,79 +265,40 @@ export function AnatomyViewer({ paused = false }: { paused?: boolean } = {}) {
       />
       {isMultiViewSplit && <StudyViewsFrame />}
 
-      <div className="pointer-events-none absolute top-12 bottom-3 left-3 z-20 flex flex-col items-start justify-end gap-1.5 max-h-[calc(100%-3.5rem)] overflow-y-auto">
+      {/* Top Contextual Scene Bar & Slice View Overlay */}
+      <SceneContextBar />
+      <SliceViewOverlay />
+
+      {/* Conditional Diagnostic / Simulation Stack (shown only when explicitly active) */}
+      <div className="pointer-events-none absolute bottom-14 end-16 z-20 flex max-h-[calc(100%-6rem)] flex-col items-end justify-end gap-1.5 overflow-y-auto">
         <RenderStatsPanel />
-        <ScanReadout />
-        <ScanControls />
+        {scanEnabled && (
+          <>
+            <ScanReadout />
+            <ScanControls />
+            <AxialView />
+          </>
+        )}
         {physiologyActive && (
           <>
             <HeartControls />
             <BreathControls />
           </>
         )}
-        <AxialView />
         {isMultiViewSplit && <ClosedViews />}
-        <StudyViewsToggle />
-        <ControlsHint />
       </div>
 
       <DepthProbe />
       <HoverLabel />
-      <ColourLegend />
+      {colourLegendOpen && <ColourLegend />}
       <IsolationBar />
       <PathwayBar />
       <SelectionBar />
       <IlluminationBar />
-      <StudioActionDock />
       <ExplodeBar />
+      <BottomGestureHint />
+      <SceneToolsPopover />
       <StructureMenu target={activeMenu} onClose={() => setActiveMenu(null)} />
-    </div>
-  );
-}
-
-const CONTROLS_HINT_TIMEOUT_MS = 10_000;
-
-function ControlsHint() {
-  const [isVisible, setIsVisible] = useState(false);
-  const timerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-    };
-  }, []);
-
-  const triggerOpen = useCallback(() => {
-    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-    setIsVisible(true);
-    timerRef.current = window.setTimeout(() => setIsVisible(false), CONTROLS_HINT_TIMEOUT_MS);
-  }, []);
-
-  return (
-    <div className="pointer-events-none flex flex-col items-start gap-1">
-      <div
-        hidden={!isVisible}
-        className={`rounded ${OVERLAY_GROUND} px-2 py-1 text-[10px] leading-tight`}
-      >
-        <p>Drag to rotate · Scroll to zoom where you point · Lost? Use Fit, bottom right</p>
-        <p>Right-drag to pan · Double-click an organ to open it with its parts</p>
-        <p>Shift+double-click to build a study set · Esc to exit</p>
-        <p>Ctrl+click to select several · Ctrl+drag to draw round a region</p>
-        <p>I isolate · H hide · U bring hidden back · C clear · X explode</p>
-        <p>F fit · A P L R S viewpoints · + − zoom</p>
-        <p>Right-click a structure to isolate the organ it belongs to</p>
-      </div>
-      <button
-        type="button"
-        onPointerEnter={triggerOpen}
-        onFocus={triggerOpen}
-        onClick={triggerOpen}
-        aria-expanded={isVisible}
-        title="How to move around the body"
-        className={`pointer-events-auto select-none ${OVERLAY_CHIP} ${OVERLAY_CHIP_ACTION}`}
-      >
-        Controls
-      </button>
     </div>
   );
 }

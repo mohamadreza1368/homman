@@ -18,6 +18,8 @@ export const OrganTreeItem = memo(function OrganTreeItem({ organ }: OrganTreeIte
   const pathologyOverlays = useSceneStore((state) => state.pathologyOverlays);
 
   const selectOrgan = useSceneStore((state) => state.selectOrgan);
+  const toggleSystem = useSceneStore((state) => state.toggleSystem);
+  const applyCommand = useSceneStore((state) => state.applyCommand);
   const setHoveredOrganId = useSceneStore((state) => state.setHovered);
 
   const isEntityVisible = isOrganVisible(
@@ -41,7 +43,16 @@ export const OrganTreeItem = memo(function OrganTreeItem({ organ }: OrganTreeIte
         type="button"
         onMouseEnter={() => setHoveredOrganId(organ.organ_id)}
         onMouseLeave={() => setHoveredOrganId(null)}
-        onClick={(event) => selectOrgan(organ.organ_id, event.ctrlKey || event.metaKey)}
+        onClick={(event) => {
+          if (hiddenSystems.includes(organ.system)) {
+            toggleSystem(organ.system);
+          }
+          if (event.ctrlKey || event.metaKey || event.shiftKey) {
+            selectOrgan(organ.organ_id, true);
+          } else {
+            applyCommand({ action: "focus_organ", organ_id: organ.organ_id });
+          }
+        }}
         className={`flex w-full items-center gap-1.5 rounded px-1.5 py-1 text-left text-xs transition ${
           isSelected ? "bg-sky-500/15 text-sky-300" : "text-slate-400 hover:bg-slate-800/60"
         } ${isEntityVisible ? "" : "opacity-40"}`}

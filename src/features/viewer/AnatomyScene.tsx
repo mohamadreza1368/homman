@@ -190,6 +190,7 @@ export function AnatomyScene({ manifest, onContextMenu }: AnatomySceneProps) {
         focusRequest={focusRequest}
         viewpoint={viewpoint}
         centres={centersRef.current}
+        centersRevision={centersRevision}
         offsets={explodeOffsetMap}
         boxes={boxesRef}
         isolatedOrganIds={isolatedOrganIds}

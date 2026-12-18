@@ -6,6 +6,9 @@ import { useInterfaceLanguage } from "@/stores/interfaceLanguage";
 
 import { SettingsDrawer } from "./SettingsDrawer";
 
+vi.mock("./DisplaySettings", () => ({ DisplaySettings: () => null }));
+vi.mock("./BridgeSettings", () => ({ BridgeSettings: () => null }));
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

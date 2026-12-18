@@ -235,12 +235,13 @@ export const useSceneStore = create<SceneStore>()((set, get) => ({
   soloSystem: (system) =>
     set((state) => {
       const allSystems = state.manifest?.systems.map((s) => s.system) ?? [];
-      const alreadySolo =
-        !state.hiddenSystems.includes(system) && state.hiddenSystems.length === allSystems.length - 1;
-
       return {
-        hiddenSystems: alreadySolo ? [] : allSystems.filter((s) => s !== system).sort(),
+        hiddenSystems: allSystems.filter((s) => s !== system).sort(),
         isolatedOrganIds: null,
+        systemOpacity: {},
+        xrayFocus: null,
+        xrayOrganIds: null,
+        xrayRevealed: [],
       };
     }),
 
@@ -254,30 +255,150 @@ export const useSceneStore = create<SceneStore>()((set, get) => ({
       } else {
         nextMap[system] = nextOpacity;
       }
-      return { systemOpacity: nextMap };
+      return {
+        systemOpacity: nextMap,
+        xrayFocus: null,
+        xrayOrganIds: null,
+      };
+    }),
+
+  cycleGroupOpacity: (systems) =>
+    set((state) => {
+      if (systems.length === 0) return state;
+      const nextMap = { ...state.systemOpacity };
+      const primaryCurrent = nextMap[systems[0]!] ?? 1.0;
+      const nextOpacity = getNextTransparencyStep(primaryCurrent);
+      for (const sys of systems) {
+        if (nextOpacity >= 1.0) {
+          delete nextMap[sys];
+        } else {
+          nextMap[sys] = nextOpacity;
+        }
+      }
+      return {
+        systemOpacity: nextMap,
+        xrayFocus: null,
+        xrayOrganIds: null,
+      };
+    }),
+
+  xraySelection: () =>
+    set((state) => {
+      if (state.selectedOrganIds.length === 0) return state;
+      const isAlreadySame =
+        state.xrayOrganIds !== null &&
+        state.xrayOrganIds.length === state.selectedOrganIds.length &&
+        state.selectedOrganIds.every((id) => state.xrayOrganIds?.includes(id));
+
+      if (isAlreadySame) {
+        const restoredHidden = new Set(state.hiddenSystems);
+        for (const s of state.xrayRevealed) restoredHidden.add(s);
+        return {
+          systemOpacity: {},
+          xrayFocus: null,
+          xrayOrganIds: null,
+          xrayRevealed: [],
+          hiddenSystems: Array.from(restoredHidden).sort(),
+        };
+      }
+
+      return {
+        xrayOrganIds: [...state.selectedOrganIds],
+        xrayFocus: null,
+        isolatedOrganIds: null,
+      };
     }),
 
   xraySystem: (system) =>
     set((state) => {
       const allSystems = state.manifest?.systems.map((s) => s.system) ?? [];
-      const isAlreadyXray =
-        state.systemOpacity[system] === undefined &&
-        allSystems.every((s) => s === system || state.systemOpacity[s] !== undefined);
+      if (allSystems.length === 0) return state;
 
-      if (isAlreadyXray || allSystems.length === 0) {
-        return { systemOpacity: {} };
+      // Toggle OFF cleanly: restore opacity and re-hide ONLY systems auto-revealed by X-ray
+      if (state.xrayFocus === system || (state.xrayOrganIds !== null && state.xrayFocus === null)) {
+        const restoredHidden = new Set(state.hiddenSystems);
+        for (const s of state.xrayRevealed) restoredHidden.add(s);
+        return {
+          systemOpacity: {},
+          xrayFocus: null,
+          xrayOrganIds: null,
+          xrayRevealed: [],
+          hiddenSystems: Array.from(restoredHidden).sort(),
+        };
       }
 
+      // If specific organ(s) inside this system are selected, keep ONLY those selected organ(s) solid
+      // and ghost everything else around them (including neighboring organs in the same system!)
+      const selectedInSystem = state.selectedOrganIds.filter(
+        (id) => state.organs[id]?.system === system,
+      );
+      if (selectedInSystem.length > 0) {
+        const nextHidden = state.hiddenSystems.filter((s) => s !== system);
+        return {
+          hiddenSystems: nextHidden,
+          isolatedOrganIds: null,
+          systemOpacity: {},
+          xrayFocus: system,
+          xrayOrganIds: selectedInSystem,
+          xrayRevealed: [],
+        };
+      }
+
+      // System-level X-ray: ensure target system is visible, ghost all other visible systems
+      const nextHiddenSet = new Set(state.hiddenSystems);
+      nextHiddenSet.delete(system);
+      // Clean up any previously auto-revealed X-ray context systems before computing new ones
+      for (const prevRevealed of state.xrayRevealed) {
+        if (prevRevealed !== system) nextHiddenSet.add(prevRevealed);
+      }
+
+      const otherVisibleSystems = allSystems.filter(
+        (s) => s !== system && !nextHiddenSet.has(s),
+      );
+      const newlyRevealed: AnatomicalSystem[] = [];
+
+      // If no surrounding system is currently visible:
+      // - For non-skeletal systems, reveal skeletal as a translucent anatomical reference cage
+      // - For skeletal alone, ghost skeletal itself so the user gets immediate X-ray feedback
       const xrayMap: Partial<Record<AnatomicalSystem, number>> = {};
-      for (const s of allSystems) {
-        if (s !== system) {
-          xrayMap[s] = XRAY_OPACITY;
+      if (otherVisibleSystems.length === 0) {
+        if (system !== "skeletal" && allSystems.includes("skeletal")) {
+          nextHiddenSet.delete("skeletal");
+          newlyRevealed.push("skeletal");
+          xrayMap.skeletal = XRAY_OPACITY;
+        } else {
+          xrayMap[system] = XRAY_OPACITY;
+        }
+      } else {
+        for (const s of allSystems) {
+          if (s !== system) {
+            xrayMap[s] = XRAY_OPACITY;
+          }
         }
       }
-      return { systemOpacity: xrayMap };
+
+      return {
+        hiddenSystems: Array.from(nextHiddenSet).sort(),
+        isolatedOrganIds: null,
+        systemOpacity: xrayMap,
+        xrayFocus: system,
+        xrayOrganIds: null,
+        xrayRevealed: newlyRevealed,
+      };
     }),
 
-  clearGhosting: () => set({ systemOpacity: {} }),
+  clearGhosting: () =>
+    set((state) => {
+      const restoredHidden = new Set(state.hiddenSystems);
+      for (const s of state.xrayRevealed) restoredHidden.add(s);
+      return {
+        systemOpacity: {},
+        xrayFocus: null,
+        xrayOrganIds: null,
+        xrayRevealed: [],
+        hiddenSystems: Array.from(restoredHidden).sort(),
+      };
+    }),
 
   glassBody: () =>
     set((state) => {
@@ -285,14 +406,14 @@ export const useSceneStore = create<SceneStore>()((set, get) => ({
       const isAlreadyGlass =
         allSystems.length > 0 && allSystems.every((s) => state.systemOpacity[s] === GLASS_OPACITY);
       if (isAlreadyGlass) {
-        return { systemOpacity: {} };
+        return { systemOpacity: {}, xrayFocus: null, xrayOrganIds: null };
       }
 
       const glassMap: Partial<Record<AnatomicalSystem, number>> = {};
       for (const s of allSystems) {
         glassMap[s] = GLASS_OPACITY;
       }
-      return { systemOpacity: glassMap };
+      return { systemOpacity: glassMap, xrayFocus: null, xrayOrganIds: null };
     }),
 
   setExplode: (factor) =>
@@ -387,7 +508,15 @@ export const useSceneStore = create<SceneStore>()((set, get) => ({
   clearPathway: () => set({ pathway: null }),
 
   showAllSystems: () =>
-    set({ hiddenSystems: [], isolatedOrganIds: null, hiddenOrganIds: [], systemOpacity: {} }),
+    set({
+      hiddenSystems: [],
+      isolatedOrganIds: null,
+      hiddenOrganIds: [],
+      systemOpacity: {},
+      xrayFocus: null,
+      xrayOrganIds: null,
+      xrayRevealed: [],
+    }),
 
   studyRegion: (organId) =>
     set((state) => {
@@ -457,6 +586,9 @@ export const useSceneStore = create<SceneStore>()((set, get) => ({
     set((state) => ({
       ...applySceneCommand(state, { action: "reset_view" }),
       systemOpacity: {},
+      xrayFocus: null,
+      xrayOrganIds: null,
+      xrayRevealed: [],
       bodyTone: "solid",
     })),
 }));

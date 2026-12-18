@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readLocal, writeLocal } from "@/lib/localStore";
 
-const PERSISTENCE_STORAGE_KEY = "hoomaan.layout.v1";
+const PERSISTENCE_STORAGE_KEY = "hoomaan.layout.v2";
 
 export const TREE_LIMITS = { min: 200, max: 560, default: 280 } as const;
 export const CHAT_LIMITS = { min: 300, max: 720, default: 380 } as const;
@@ -17,7 +17,7 @@ const DEFAULT_WORKSPACE_LAYOUT: LayoutState = {
   treeWidth: TREE_LIMITS.default,
   chatWidth: CHAT_LIMITS.default,
   treeCollapsed: false,
-  chatCollapsed: false,
+  chatCollapsed: true,
 };
 
 /** Clamps a numeric dimension strictly within provided min and max thresholds. */
@@ -56,7 +56,11 @@ function retrieveSavedLayout(): LayoutState {
         CHAT_LIMITS.max,
       ),
       treeCollapsed: compact ? true : Boolean(parsedJson.treeCollapsed),
-      chatCollapsed: compact ? true : Boolean(parsedJson.chatCollapsed),
+      chatCollapsed: compact
+        ? true
+        : parsedJson.chatCollapsed === undefined
+          ? DEFAULT_WORKSPACE_LAYOUT.chatCollapsed
+          : Boolean(parsedJson.chatCollapsed),
     };
   } catch {
     return compact
@@ -86,13 +90,22 @@ export function useLayout() {
     const handleCloseChat = () => {
       setLayoutState((prev) => (prev.chatCollapsed ? prev : { ...prev, chatCollapsed: true }));
     };
+    const handleOpenChat = () => {
+      setLayoutState((prev) => ({
+        ...prev,
+        chatCollapsed: false,
+        treeCollapsed: isCompactScreen() ? true : prev.treeCollapsed,
+      }));
+    };
     window.addEventListener("hoomaan:ensure-tree-open", handleEnsureOpen);
     window.addEventListener("hoomaan:close-tree", handleCloseTree);
     window.addEventListener("hoomaan:close-chat", handleCloseChat);
+    window.addEventListener("hoomaan:open-chat", handleOpenChat);
     return () => {
       window.removeEventListener("hoomaan:ensure-tree-open", handleEnsureOpen);
       window.removeEventListener("hoomaan:close-tree", handleCloseTree);
       window.removeEventListener("hoomaan:close-chat", handleCloseChat);
+      window.removeEventListener("hoomaan:open-chat", handleOpenChat);
     };
   }, []);
 
