@@ -390,15 +390,9 @@ export class OrganMaterialEngine {
     const finalAlpha = Math.max(0, Math.min(1, opacity * tissueOpacity(organ)));
     const optics = resolveHistologyOptics(organ);
 
-    const physicalMat = new THREE.MeshPhysicalMaterial({
+    const physicalMat = new THREE.MeshStandardMaterial({
       roughness: optics.roughness,
       metalness: optics.metalness,
-      clearcoat: isGhost ? 0.1 : optics.clearcoat,
-      clearcoatRoughness: optics.clearcoatRoughness,
-      sheen: isGhost ? 0 : optics.sheen,
-      sheenRoughness: optics.sheenRoughness,
-      sheenColor: new THREE.Color(optics.sheenColor),
-      ior: optics.ior,
       envMapIntensity: isGhost ? 0.35 : optics.envMapIntensity,
       transparent: finalAlpha < 0.999,
       opacity: finalAlpha,
@@ -622,9 +616,9 @@ export const OrganMesh = memo(function OrganMesh({
     };
   }, [material]);
 
-  // Update opacity, transparency, clearcoat, depthWrite & renderOrder in-place (zero material recreation)
+  // Update opacity, transparency, roughness, depthWrite & renderOrder in-place (zero material recreation)
   useEffect(() => {
-    if (!(material instanceof THREE.MeshPhysicalMaterial)) return;
+    if (!(material instanceof THREE.MeshStandardMaterial)) return;
     const optics = resolveHistologyOptics(organ);
     const finalAlpha = Math.max(0, Math.min(1, opacity * tissueOpacity(organ)));
     const isTranslucent = finalAlpha < 0.99;
@@ -635,22 +629,17 @@ export const OrganMesh = memo(function OrganMesh({
     material.transparent = isTranslucent;
     material.depthWrite = !isTranslucent && !isGhost;
 
-    // Adapt roughness, clearcoat & procedural surface relief for gross pathology (nodular fibrosis, edema)
+    // Adapt roughness & procedural surface relief for gross pathology (nodular fibrosis, edema)
     const sev = overlay ? Math.min(Math.max(overlay.severity, 0), 1) : 0;
     const pattern = overlay?.surfacePattern;
     let targetRoughness = optics.roughness;
-    let targetClearcoat = optics.clearcoat;
     if (pattern === "nodular" || pattern === "granular") {
       targetRoughness = Math.min(0.84, optics.roughness + 0.45 * sev);
-      targetClearcoat = Math.max(0.12, optics.clearcoat * (1 - 0.72 * sev));
     } else if (pattern === "edematous") {
       targetRoughness = Math.max(0.12, optics.roughness * (1 - 0.45 * sev));
-      targetClearcoat = Math.min(0.96, optics.clearcoat + 0.25 * sev);
     }
 
     material.roughness = targetRoughness;
-    material.clearcoat = isTranslucent ? 0 : targetClearcoat;
-    material.sheen = isTranslucent ? 0 : optics.sheen;
     material.envMapIntensity = isTranslucent ? 0.14 : optics.envMapIntensity;
 
     const pUniforms = (material.userData as { pathologyUniforms?: PathologyShaderUniforms } | undefined)
@@ -717,9 +706,12 @@ export const OrganMesh = memo(function OrganMesh({
   ]);
 
   useFrame(({ clock }, delta) => {
+    // Fast short-circuit for idle healthy organs (zero per-frame work on 99% of meshes)
+    const targetScale = overlay?.scaleMultiplier ?? 1;
+    if (!overlay && Math.abs(currentScaleRef.current - 1) < 0.0008) return;
+
     // 1. Smooth volumetric pathology scaling (e.g. cirrhotic liver shrinkage, splenomegaly, portal dilation)
     const mesh = meshRef.current;
-    const targetScale = overlay?.scaleMultiplier ?? 1;
     if (mesh && Math.abs(currentScaleRef.current - targetScale) > 0.0008) {
       const alpha = Math.min(1, Math.max(0.05, delta * 6.5));
       const next = currentScaleRef.current + (targetScale - currentScaleRef.current) * alpha;

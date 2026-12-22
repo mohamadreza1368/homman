@@ -101,6 +101,13 @@ export interface SceneViewState {
   xrayOrganIds: string[] | null;
   /** Context systems that X-ray revealed automatically and must hide again when it is turned off. */
   xrayRevealed: AnatomicalSystem[];
+  /** Active exploded/disassembled organ group showing its constituent parts; null when collapsed. */
+  disassembledGroup: {
+    label: string;
+    partIds: string[];
+    rootOrganId: string;
+    prevLiverSegmentsMode: boolean;
+  } | null;
 }
 
 export const initialViewState: SceneViewState = {
@@ -130,6 +137,7 @@ export const initialViewState: SceneViewState = {
   xrayFocus: null,
   xrayOrganIds: null,
   xrayRevealed: [],
+  disassembledGroup: null,
 };
 
 export type VisibilityState = Pick<
@@ -209,6 +217,8 @@ export interface SceneStore extends SceneViewState {
   dollyView: (factor: number) => void;
   setExplode: (factor: number) => void;
   cycleExplode: () => void;
+  disassembleSelection: () => void;
+  collapseDisassembly: () => void;
   setHalfDissection: (mode: "off" | "left" | "right") => void;
   cycleHalfDissection: () => void;
   setDissectionDepth: (depth: number) => void;

@@ -9,6 +9,7 @@ const PANEL_DOCK_COORDINATES_KEY = "hoomaan.studyPanel.v1";
 export function IsolationBar() {
   const isPersian = useInterfaceLanguage((state) => state.language === "fa");
   const isolatedKeys = useSceneStore((state) => state.isolatedOrganIds);
+  const disassembledGroup = useSceneStore((state) => state.disassembledGroup);
   const organRegistry = useSceneStore((state) => state.organs);
   const diseaseOverlays = useSceneStore((state) => state.pathologyOverlays);
   const activeSelection = useSceneStore((state) => state.selectedOrganIds);
@@ -29,7 +30,7 @@ export function IsolationBar() {
     return () => window.removeEventListener("keydown", onGlobalKey);
   }, [isolatedKeys, closeIsolationMode]);
 
-  if (!isolatedKeys || isolatedKeys.length === 0) return null;
+  if (!isolatedKeys || isolatedKeys.length === 0 || disassembledGroup !== null) return null;
 
   const validItems = isolatedKeys
     .map((k) => organRegistry[k])

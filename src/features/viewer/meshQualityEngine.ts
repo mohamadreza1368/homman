@@ -17,8 +17,8 @@ import type { AnatomicalSystem } from "@/lib/schemas";
 
 const ENHANCED_GEOMETRY_CACHE = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
 
-/** Threshold above which vertices/triangles ratio indicates unwelded flat-shaded faces. */
-const SPLIT_VERTEX_RATIO_THRESHOLD = 0.82;
+/** Threshold above which vertices/triangles ratio indicates truly unwelded flat-shaded triangle soup (~3.0). */
+const SPLIT_VERTEX_RATIO_THRESHOLD = 1.85;
 
 /** Cap for per-triangle topological normal relaxation so multi-million-poly loads stay <15ms. */
 const MAX_VERTICES_FOR_NORMAL_RELAXATION = 55_000;
@@ -135,8 +135,9 @@ export function enhanceOrganGeometry(
     !indexAttr || (triCount > 0 && vertexCount / triCount > SPLIT_VERTEX_RATIO_THRESHOLD);
 
   let targetGeometry = rawGeometry;
+  let didWeld = false;
 
-  if (isSplitOrUnindexed && vertexCount <= 120_000) {
+  if (isSplitOrUnindexed && vertexCount <= 80_000) {
     const clean = new THREE.BufferGeometry();
     clean.setAttribute("position", posAttr);
     const uvAttr = rawGeometry.getAttribute("uv");
@@ -144,15 +145,18 @@ export function enhanceOrganGeometry(
     if (indexAttr) clean.setIndex(indexAttr);
 
     targetGeometry = mergeVertices(clean, 1e-5);
+    didWeld = true;
   }
 
-  // Recompute full float32 area-weighted normals to eliminate Draco 8/10-bit normal quantization
-  targetGeometry.computeVertexNormals();
-
-  // Apply tissue-aware 1-ring normal relaxation (sharper for bone ridges, smoother for soft organs)
-  const relaxationBlend =
-    system && HARD_TISSUE_SYSTEMS.has(system) ? 0.34 : 0.5;
-  relaxVertexNormalsInPlace(targetGeometry, relaxationBlend);
+  // Fast path: keep already-smooth indexed Draco normals to avoid main-thread CPU freezes on multi-hundred-mesh GLBs.
+  // Only recompute + relax normals when normals are missing or we just welded a split triangle soup.
+  const hasNormals = Boolean(targetGeometry.getAttribute("normal"));
+  if (didWeld || !hasNormals) {
+    targetGeometry.computeVertexNormals();
+    const relaxationBlend =
+      system && HARD_TISSUE_SYSTEMS.has(system) ? 0.34 : 0.5;
+    relaxVertexNormalsInPlace(targetGeometry, relaxationBlend);
+  }
 
   if (!targetGeometry.boundingBox) {
     targetGeometry.computeBoundingBox();

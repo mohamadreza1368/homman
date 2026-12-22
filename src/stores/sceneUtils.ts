@@ -136,6 +136,66 @@ export function organOpacity(
   return state.systemOpacity[organ.system] ?? 1;
 }
 
+export interface ConstituentPartsResult {
+  groupLabel: string;
+  partIds: string[];
+  isLiverSegments: boolean;
+}
+
+/**
+ * Resolves the smaller constituent anatomical parts that make up a selected structure
+ * (e.g., 17 parts of Heart, 8 Couinaud segments of Liver, 5 lobes of Lungs, etc.)
+ * so the user can visually explode/disassemble the organ into its components.
+ */
+export function resolveConstituentParts(
+  organs: Record<string, ManifestOrgan>,
+  organId: string,
+): ConstituentPartsResult {
+  const root = organs[organId];
+  if (!root) return { groupLabel: "", partIds: [], isLiverSegments: false };
+
+  // Special case: Liver splits into its 8 surgical Couinaud segments
+  if (organId === "liver" || organId.includes("_segment_of_liver_")) {
+    const segments = Object.values(organs)
+      .filter((o) => o.organ_id.includes("_segment_of_liver_"))
+      .map((o) => o.organ_id);
+    if (segments.length >= 2) {
+      return {
+        groupLabel: "Liver Segments",
+        partIds: segments,
+        isLiverSegments: true,
+      };
+    }
+  }
+
+  // Direct sub-region children of this organ node
+  const directRegion = regionMembers(organs, organId);
+  if (directRegion.length >= 2 && directRegion.length <= 48) {
+    return {
+      groupLabel: root.name_en,
+      partIds: directRegion,
+      isLiverSegments: false,
+    };
+  }
+
+  // Walk from deepest to shallowest anatomical path group (e.g., "Heart", "Lungs", "Urinary system")
+  for (let i = root.path.length - 1; i >= 0; i--) {
+    const groupName = root.path[i]!;
+    const members = Object.values(organs)
+      .filter((o) => o.path.includes(groupName) && o.organ_id !== "pleura" && !o.organ_id.includes("_segment_of_liver_"))
+      .map((o) => o.organ_id);
+    if (members.length >= 2 && members.length <= 48) {
+      return {
+        groupLabel: groupName,
+        partIds: members,
+        isLiverSegments: false,
+      };
+    }
+  }
+
+  return { groupLabel: root.name_en, partIds: [organId], isLiverSegments: false };
+}
+
 export function regionMembers(
   organs: Record<string, ManifestOrgan>,
   organId: string,

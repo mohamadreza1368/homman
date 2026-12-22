@@ -26,6 +26,7 @@ export const XRAY_OPACITY = 0.16;
 import {
   isolateGroupIn,
   regionMembers,
+  resolveConstituentParts,
   supplyRequestIn,
 } from "./sceneUtils";
 
@@ -423,6 +424,79 @@ export const useSceneStore = create<SceneStore>()((set, get) => ({
 
   cycleExplode: () => set((state) => ({ explode: nextExplodeStop(state.explode) })),
 
+  disassembleSelection: () =>
+    set((state) => {
+      if (state.disassembledGroup !== null) {
+        return {
+          explode: 0,
+          isolatedOrganIds: null,
+          liverSegmentsMode: state.disassembledGroup.prevLiverSegmentsMode,
+          disassembledGroup: null,
+        };
+      }
+
+      if (state.selectedOrganIds.length === 0) return state;
+
+      const rootOrganId = state.selectedOrganIds[state.selectedOrganIds.length - 1]!;
+      let partIds: string[] = [];
+      let groupLabel = "";
+      let isLiverSegments = false;
+
+      if (state.selectedOrganIds.length >= 2) {
+        partIds = [...state.selectedOrganIds];
+        groupLabel = `${partIds.length} structures`;
+      } else {
+        const resolved = resolveConstituentParts(state.organs, rootOrganId);
+        partIds = resolved.partIds;
+        groupLabel = resolved.groupLabel;
+        isLiverSegments = resolved.isLiverSegments;
+      }
+
+      if (partIds.length < 2) return state;
+
+      const neededSystems = new Set<AnatomicalSystem>();
+      for (const id of partIds) {
+        const organ = state.organs[id];
+        if (organ) neededSystems.add(organ.system);
+      }
+      const nextHidden = state.hiddenSystems.filter((s) => !neededSystems.has(s));
+
+      return {
+        hiddenSystems: nextHidden,
+        isolatedOrganIds: partIds,
+        selectedOrganIds: [isLiverSegments ? partIds[0]! : rootOrganId],
+        xrayFocus: null,
+        xrayOrganIds: null,
+        xrayRevealed: [],
+        systemOpacity: {},
+        liverSegmentsMode: isLiverSegments ? true : state.liverSegmentsMode,
+        explode: 0.9,
+        focusRequest: {
+          organId: isLiverSegments ? partIds[0]! : rootOrganId,
+          seq: (state.focusRequest?.seq ?? 0) + 1,
+        },
+        disassembledGroup: {
+          label: groupLabel,
+          partIds,
+          rootOrganId,
+          prevLiverSegmentsMode: state.liverSegmentsMode,
+        },
+      };
+    }),
+
+  collapseDisassembly: () =>
+    set((state) => {
+      if (state.disassembledGroup === null) {
+        return { explode: 0 };
+      }
+      return {
+        explode: 0,
+        isolatedOrganIds: null,
+        liverSegmentsMode: state.disassembledGroup.prevLiverSegmentsMode,
+        disassembledGroup: null,
+      };
+    }),
+
   setHalfDissection: (mode) => set({ halfDissection: mode }),
 
   cycleHalfDissection: () =>
@@ -530,12 +604,17 @@ export const useSceneStore = create<SceneStore>()((set, get) => ({
   studyGroup: (node) => set((state) => isolateGroupIn(state, node) ?? state),
 
   clearIsolation: () =>
-    set({
+    set((state) => ({
       isolatedOrganIds: null,
       hiddenOrganIds: [],
       supplyRequest: null,
       supplyResult: null,
-    }),
+      explode: state.disassembledGroup ? 0 : state.explode,
+      liverSegmentsMode: state.disassembledGroup
+        ? state.disassembledGroup.prevLiverSegmentsMode
+        : state.liverSegmentsMode,
+      disassembledGroup: null,
+    })),
 
   requestSupply: (kind) => set((state) => supplyRequestIn(state, kind)),
 
@@ -589,6 +668,8 @@ export const useSceneStore = create<SceneStore>()((set, get) => ({
       xrayFocus: null,
       xrayOrganIds: null,
       xrayRevealed: [],
+      disassembledGroup: null,
+      liverSegmentsMode: false,
       bodyTone: "solid",
     })),
 }));

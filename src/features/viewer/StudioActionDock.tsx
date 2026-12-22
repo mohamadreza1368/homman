@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Activity,
   Compass,
@@ -30,7 +30,6 @@ import { useScanStore } from "@/stores/scanStore";
 import { useStudyViewsStore } from "@/stores/studyViewsStore";
 import { usePhysiologyStore } from "@/stores/physiologyStore";
 import { useNavigationStore } from "@/stores/navigationStore";
-import { diseasesForStructure } from "@/features/diseases/catalog";
 import { getPedicleDefinition } from "./pedicleCatalog";
 
 import {
@@ -124,15 +123,28 @@ export function StudioActionDock() {
       (entry) => systemOpacity[entry.system] === GLASS_OPACITY,
     );
 
-  const relatedDiseases = useMemo(() => {
-    if (selectedOrganIds.length === 0) return [];
-    return Array.from(
-      new Set(
-        selectedOrganIds.flatMap((id) =>
-          diseasesForStructure(id, genderModel).map((d) => d.id),
+  const [relatedDiseases, setRelatedDiseases] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (selectedOrganIds.length === 0) {
+      setRelatedDiseases([]);
+      return;
+    }
+    let cancelled = false;
+    void import("@/features/diseases/catalog").then(({ diseasesForStructure }) => {
+      if (cancelled) return;
+      const ids = Array.from(
+        new Set(
+          selectedOrganIds.flatMap((id) =>
+            diseasesForStructure(id, genderModel).map((d) => d.id),
+          ),
         ),
-      ),
-    );
+      );
+      setRelatedDiseases(ids);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedOrganIds, genderModel]);
 
   const handleViewsClick = () => {

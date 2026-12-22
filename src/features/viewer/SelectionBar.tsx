@@ -1,11 +1,25 @@
-import { useEffect, useMemo } from "react";
-import { EyeOff, Focus, MessageSquare, RotateCcw, Sparkles, Stethoscope, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  EyeOff,
+  Focus,
+  Layers,
+  MessageSquare,
+  Minimize2,
+  RotateCcw,
+  Sparkles,
+  Stethoscope,
+  X,
+} from "lucide-react";
 
-import { diseasesForStructure } from "@/features/diseases/catalog";
 import { PERSIAN_SYSTEM_NAMES } from "@/features/tree/treeConstants";
 import { useInterfaceLanguage } from "@/stores/interfaceLanguage";
 import { useNavigationStore } from "@/stores/navigationStore";
-import { organLabel, organSubtitle, useSceneStore } from "@/stores/sceneStore";
+import {
+  organLabel,
+  organSubtitle,
+  resolveConstituentParts,
+  useSceneStore,
+} from "@/stores/sceneStore";
 import { SYSTEM_COLOURS } from "./palette";
 import { viewportKey } from "./viewportKeys";
 
@@ -23,6 +37,11 @@ export function SelectionBar() {
   const isolateCurrent = useSceneStore((state) => state.isolateSelection);
   const xraySelection = useSceneStore((state) => state.xraySelection);
   const xrayOrganIds = useSceneStore((state) => state.xrayOrganIds);
+  const disassembleSelection = useSceneStore((state) => state.disassembleSelection);
+  const disassembledGroup = useSceneStore((state) => state.disassembledGroup);
+  const explode = useSceneStore((state) => state.explode);
+  const setExplode = useSceneStore((state) => state.setExplode);
+  const applyCommand = useSceneStore((state) => state.applyCommand);
   const hideCurrent = useSceneStore((state) => state.hideSelection);
   const clearCurrent = useSceneStore((state) => state.clearSelection);
   const restoreHidden = useSceneStore((state) => state.unhideAll);
@@ -64,18 +83,42 @@ export function SelectionBar() {
     .map((id) => catalog[id])
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
 
-  const relatedDiseaseCount = useMemo(() => {
-    if (selectedIds.length === 0) return 0;
-    return new Set(
-      selectedIds.flatMap((id) => diseasesForStructure(id, genderModel).map((d) => d.id)),
-    ).size;
+  const [relatedDiseaseCount, setRelatedDiseaseCount] = useState(0);
+
+  useEffect(() => {
+    if (selectedIds.length === 0) {
+      setRelatedDiseaseCount(0);
+      return;
+    }
+    let cancelled = false;
+    void import("@/features/diseases/catalog").then(({ diseasesForStructure }) => {
+      if (cancelled) return;
+      const count = new Set(
+        selectedIds.flatMap((id) => diseasesForStructure(id, genderModel).map((d) => d.id)),
+      ).size;
+      setRelatedDiseaseCount(count);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedIds, genderModel]);
+
+  const primaryOrgan = activeOrgans[activeOrgans.length - 1];
+
+  const constituentPreview = useMemo(() => {
+    if (!primaryOrgan) return { groupLabel: "", partIds: [] as string[], isLiverSegments: false };
+    if (selectedIds.length >= 2) {
+      return { groupLabel: "", partIds: selectedIds, isLiverSegments: false };
+    }
+    return resolveConstituentParts(catalog, primaryOrgan.organ_id);
+  }, [catalog, primaryOrgan, selectedIds]);
+
+  const canDisassemble =
+    disassembledGroup !== null || constituentPreview.partIds.length >= 2;
 
   if (activeOrgans.length === 0 && hiddenIds.length === 0) {
     return null;
   }
-
-  const primaryOrgan = activeOrgans[activeOrgans.length - 1];
 
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-11 z-20 flex flex-col items-center gap-1.5 px-3">
@@ -136,6 +179,28 @@ export function SelectionBar() {
               {fa ? "ایزوله" : "Isolate"}
             </CardActionChip>
 
+            {canDisassemble && (
+              <CardActionChip
+                onClick={disassembleSelection}
+                icon={
+                  disassembledGroup ? (
+                    <Minimize2 className="h-3 w-3 text-emerald-300" />
+                  ) : (
+                    <Layers className="h-3 w-3 text-emerald-300" />
+                  )
+                }
+                variant={disassembledGroup ? "teal" : "slate"}
+              >
+                {disassembledGroup
+                  ? fa
+                    ? "جمع کردن اجزا"
+                    : "Assemble"
+                  : fa
+                    ? `باز کردن (${constituentPreview.partIds.length} جزء)`
+                    : `Explode (${constituentPreview.partIds.length})`}
+              </CardActionChip>
+            )}
+
             <CardActionChip
               onClick={xraySelection}
               icon={<Sparkles className="h-3 w-3 text-cyan-300" />}
@@ -178,6 +243,60 @@ export function SelectionBar() {
               {fa ? "پرسش از دستیار" : "Ask AI"}
             </CardActionChip>
           </div>
+
+          {disassembledGroup && (
+            <div className="mt-2.5 border-t border-slate-800/90 pt-2">
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="font-semibold text-emerald-300">
+                  {fa
+                    ? `اجزای تشکیل‌دهنده (${disassembledGroup.partIds.length} بخش)`
+                    : `Constituent Parts (${disassembledGroup.partIds.length})`}
+                </span>
+                <div className="flex items-center gap-1" role="group" aria-label={fa ? "میزان بازشدن اجزا" : "Explode spread"}>
+                  {[
+                    { v: 0.45, lbl: "۰.۵×" },
+                    { v: 0.9, lbl: "۱×" },
+                    { v: 1.55, lbl: "۱.۵×" },
+                  ].map((stop) => (
+                    <button
+                      key={stop.v}
+                      type="button"
+                      onClick={() => setExplode(stop.v)}
+                      className={`rounded-md border px-1.5 py-0.5 text-[10px] font-semibold transition ${
+                        Math.abs(explode - stop.v) < 0.15
+                          ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-200"
+                          : "border-slate-700/80 bg-slate-900 text-slate-400 hover:text-slate-200"
+                      }`}
+                    >
+                      {stop.lbl}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mt-1.5 flex max-h-24 flex-wrap gap-1 overflow-y-auto pe-0.5">
+                {disassembledGroup.partIds.map((partId) => {
+                  const part = catalog[partId];
+                  if (!part) return null;
+                  const isCurrent = selectedIds.includes(partId);
+                  return (
+                    <button
+                      key={partId}
+                      type="button"
+                      onClick={() => applyCommand({ action: "focus_organ", organ_id: partId })}
+                      className={`rounded-lg border px-2 py-0.5 text-[10.5px] transition ${
+                        isCurrent
+                          ? "border-teal-400 bg-teal-500/25 font-semibold text-teal-100"
+                          : "border-slate-800 bg-slate-900/85 text-slate-300 hover:border-teal-500/45 hover:text-white"
+                      }`}
+                    >
+                      {part.name_en}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </aside>
       )}
 
