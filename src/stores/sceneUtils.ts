@@ -154,9 +154,11 @@ export function resolveConstituentParts(
   const root = organs[organId];
   if (!root) return { groupLabel: "", partIds: [], isLiverSegments: false };
 
-  // Special case: Liver splits into its 8 surgical Couinaud segments
+  const allOrgans = Object.values(organs);
+
+  // 1. Special case: Liver splits into its 8 surgical Couinaud segments
   if (organId === "liver" || organId.includes("_segment_of_liver_")) {
-    const segments = Object.values(organs)
+    const segments = allOrgans
       .filter((o) => o.organ_id.includes("_segment_of_liver_"))
       .map((o) => o.organ_id);
     if (segments.length >= 2) {
@@ -168,9 +170,13 @@ export function resolveConstituentParts(
     }
   }
 
-  // Direct sub-region children of this organ node
+  const MAX_GROUP = 64;
+  const isRegularPart = (o: ManifestOrgan) =>
+    o.organ_id !== "pleura" && !o.organ_id.includes("_segment_of_liver_");
+
+  // 2. Direct sub-region children of this organ node
   const directRegion = regionMembers(organs, organId);
-  if (directRegion.length >= 2 && directRegion.length <= 48) {
+  if (directRegion.length >= 2 && directRegion.length <= MAX_GROUP) {
     return {
       groupLabel: root.name_en,
       partIds: directRegion,
@@ -178,19 +184,60 @@ export function resolveConstituentParts(
     };
   }
 
-  // Walk from deepest to shallowest anatomical path group (e.g., "Heart", "Lungs", "Urinary system")
+  // 3. Exact leaf-path siblings (tightest anatomical group, e.g. Brainstem, Telencephalon, Heart, Lungs)
+  const exactPathKey = root.path.join(" > ");
+  const exactSiblings = allOrgans.filter(
+    (o) => isRegularPart(o) && o.path.join(" > ") === exactPathKey,
+  );
+  if (exactSiblings.length >= 2 && exactSiblings.length <= MAX_GROUP) {
+    return {
+      groupLabel: root.path[root.path.length - 1] ?? root.name_en,
+      partIds: exactSiblings.map((o) => o.organ_id),
+      isLiverSegments: false,
+    };
+  }
+
+  // 4. Walk from deepest to shallowest anatomical path group (up to 64 parts)
   for (let i = root.path.length - 1; i >= 0; i--) {
     const groupName = root.path[i]!;
-    const members = Object.values(organs)
-      .filter((o) => o.path.includes(groupName) && o.organ_id !== "pleura" && !o.organ_id.includes("_segment_of_liver_"))
+    const members = allOrgans
+      .filter((o) => isRegularPart(o) && o.path.includes(groupName))
       .map((o) => o.organ_id);
-    if (members.length >= 2 && members.length <= 48) {
+    if (members.length >= 2 && members.length <= MAX_GROUP) {
       return {
         groupLabel: groupName,
         partIds: members,
         isLiverSegments: false,
       };
     }
+  }
+
+  // 5. Large bilateral groups (e.g. Aorta, limbs, head/neck muscles): filter by matching laterality
+  const side = organLaterality(root);
+  const sameSideSiblings = exactSiblings.filter((o) => organLaterality(o) === side);
+  if (sameSideSiblings.length >= 2 && sameSideSiblings.length <= MAX_GROUP) {
+    const baseLabel = root.path[root.path.length - 1] ?? root.name_en;
+    return {
+      groupLabel: `${baseLabel} (${side})`,
+      partIds: sameSideSiblings.map((o) => o.organ_id),
+      isLiverSegments: false,
+    };
+  }
+
+  // 6. Fallback for massive groups (>64 siblings): pick a cohesive slice of up to 32 siblings centered around root
+  const pool = sameSideSiblings.length >= 2 ? sameSideSiblings : exactSiblings;
+  if (pool.length >= 2) {
+    const sorted = [...pool].sort((a, b) => a.name_en.localeCompare(b.name_en));
+    const idx = Math.max(0, sorted.findIndex((o) => o.organ_id === organId));
+    const sliceSize = 32;
+    const start = Math.max(0, Math.min(idx - Math.floor(sliceSize / 2), sorted.length - sliceSize));
+    const slice = sorted.slice(start, start + sliceSize).map((o) => o.organ_id);
+    if (!slice.includes(organId)) slice[0] = organId;
+    return {
+      groupLabel: root.path[root.path.length - 1] ?? root.name_en,
+      partIds: slice,
+      isLiverSegments: false,
+    };
   }
 
   return { groupLabel: root.name_en, partIds: [organId], isLiverSegments: false };

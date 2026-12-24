@@ -587,7 +587,7 @@ export const OrganMesh = memo(function OrganMesh({
     return () => {
       onRegister?.(organ.organ_id, null, matrix);
     };
-  }, [organ.organ_id, matrix, onRegister]);
+  }, [organ.organ_id, matrix, onRegister, visible]);
 
   const { chamber, breath, beatUserData, flowKind } = useOrganPhysiology(
     meshRef,
@@ -793,7 +793,6 @@ export const OrganMesh = memo(function OrganMesh({
       ref={meshRef}
       geometry={geometry}
       material={material}
-      matrix={matrix}
       matrixAutoUpdate={false}
       onClick={handleClick}
       onPointerOver={handlePointerOver}
